@@ -1,30 +1,119 @@
-# NasPanel Windows 客户端
+# NasPanel
 
-管理 NAS 上 Docker 应用的 Windows 桌面客户端：应用商店、套件编排、备份迁移、内网穿透。
-NAS 侧零安装——所有操作通过 SSH 执行标准 Docker 命令。
+**让 NAS 真正会用 Docker 的 Windows 桌面客户端。**
 
-## 许可
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![CI](https://github.com/yylx888/naspanel/actions/workflows/ci.yml/badge.svg)](https://github.com/yylx888/naspanel/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yylx888/naspanel?display_name=tag)](https://github.com/yylx888/naspanel/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey.svg)](#)
+[![Website](https://img.shields.io/badge/website-naspanel.online-3b82f6.svg)](https://naspanel.online)
 
-本项目以 **GNU Affero General Public License v3.0** 发布，全文见 [LICENSE](LICENSE)。
+不用记命令、不用敲 SSH。填一次 NAS 地址，后面都是点几下：装应用、装套件、改端口、看日志、做备份。
 
-- 你可以自由使用、修改、分发本客户端，包括商用
-- 修改后的版本必须同样以 AGPL-3.0 开源，并通过网络提供服务时也要提供源码
-- **商标不在授权范围**：名称「NasPanel」、Logo 归作者所有，修改版请改名，详见 [NOTICE](NOTICE)
+> 🌐 官网：**[https://naspanel.online](https://naspanel.online)** ｜ 文档：[naspanel.online/docs.html](https://naspanel.online/docs.html) ｜ 下载：[naspanel.online/download](https://naspanel.online/download/)
 
-## 哪些不开源
+---
 
-本仓库只包含客户端。以下部分闭源，属于商业内容：
+## 它能做什么
 
-- 授权服务与发码系统
-- 模板仓库（应用模板、套件定义、教程）
-- 运营总台
-- 官网与发布流水线
+| | 功能 | 说明 |
+|---|---|---|
+| 🏪 | **应用商店** | 120+ 常用 Docker 模板：影音、下载、相册、笔记、监控、数据库、AI；端口冲突自动顺延，装完直接给访问入口 |
+| 📦 | **套件编排** | 影音一条龙、家庭数据、数据守护：按序安装多个应用，共享目录一次建好，失败自动回滚且不删数据 |
+| 💾 | **备份迁移** | 应用级备份打包与恢复，换 NAS 时数据与配置一起走 |
+| 🌍 | **内网穿透** | 内置 frp 图形化配置，出门也能访问家里服务，不需要公网 IP |
+| 🔧 | **厂商 skill** | 极空间 / 飞牛官方 CLI 免密接管，Docker、Compose、应用中心都能用，客户端自动跟着升级 |
+| 📜 | **看得见的日志** | 安装过程逐行显示拉取与启动输出，失败直接给原因，不用再 SSH 进 NAS 翻日志 |
 
-客户端默认连接官方服务（`https://naspanel.online`）获取公钥与模板。**授权服务本身闭源**，所以「指向自己的服务端」分两种情况。
+**NAS 侧零安装**：所有操作通过 SSH 执行标准 `docker` / `docker compose` 命令，装出来的都是普通容器，随时可以用命令行接管。
 
-### 情况一：你有官方授权服务的部署（自建或购买）
+支持的设备：极空间 ZOS、飞牛 fnOS、群晖 DSM、威联通 QTS、绿联 NAS，以及任意能开 SSH 的 Linux + Docker。
 
-不用改代码，启动前设两个环境变量即可：
+---
+
+## 快速开始
+
+1. 从 [官网下载页](https://naspanel.online/download/) 获取安装包 `NasPanel_x.y.z_x64-setup.exe`
+2. 安装并打开，选择 NAS 品牌 → 填地址/SSH 端口/账号密码 → **测试连接**
+3. 左侧「应用商店」挑一个模板点安装，装完在「我的应用」里点卡片地址直接打开
+
+> Windows 首次安装可能提示「未知发行者」，点 **更多信息 → 仍要运行**。安装后通过客户端自动更新，不会再弹这个提示。
+
+---
+
+## 技术栈
+
+```
+┌──────────────────────────────────────────────────────┐
+│  Vue 3 + TypeScript + Vite + Element Plus (前端)      │
+├──────────────────────────────────────────────────────┤
+│  Tauri 2 (WebView2 外壳 + Rust 后端)                  │
+│    ├── 系统 OpenSSH 执行远程命令（sudo -S 流式输出）   │
+│    ├── Docker / Compose 引擎（compose 渲染 + 健康检查）│
+│    ├── 仓库客户端（签名 manifest 校验 + 增量文件同步）  │
+│    ├── 授权客户端（ed25519 验签、机器码绑定）           │
+│    └── 自动更新（tauri-plugin-updater + 签名校验）      │
+└──────────────────────────────────────────────────────┘
+```
+
+- **前端**：Vue 3、Pinia、Vue Router、Element Plus（深/浅色双主题）
+- **后端**：Rust、Tauri 2、OpenSSH、`ed25519-dalek`、`flate2`、`tar`
+- **测试**：Rust 单元测试 53 项 + 端到端/SSH 冒烟测试
+
+---
+
+## 目录结构
+
+```
+src/                 Vue 前端（视图 / 组件 / store / 服务）
+src-tauri/           Tauri 后端
+├── src/             SSH、Docker、仓库同步、授权、skill、更新
+├── capabilities/    Tauri 权限声明
+├── tests/           端到端与 SSH 冒烟测试
+└── tauri.conf.json  打包与更新配置
+scripts/             前端构建包装脚本
+.github/workflows/   CI（类型检查、单测、打标签构建）
+```
+
+---
+
+## 本地开发
+
+环境：Node.js 20+、Rust 1.77+、Windows 10/11（需 WebView2 运行时，Win11 自带）。
+
+```bash
+npm ci
+npm run dev            # 浏览器里跑前端（使用模拟数据）
+npm run typecheck      # vue-tsc
+npm run build          # 前端产物
+
+cd src-tauri
+cargo test --lib       # 单元测试
+cargo fmt --all -- --check
+```
+
+打包安装程序：
+
+```bash
+npm run tauri build    # 产物在 src-tauri/target/release/bundle/nsis/
+```
+
+调试真实窗口：
+
+```powershell
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
+.\NasPanel.exe
+```
+
+---
+
+## 指向自己的服务端
+
+客户端默认连接官方服务（`https://naspanel.online`）获取授权与模板。**授权服务本身闭源**，所以「指向自己的服务端」分两种情况。
+
+### 情况一：你有官方授权服务的部署
+
+不用改代码，启动前设两个环境变量：
 
 | 变量 | 作用 | 示例 |
 |---|---|---|
@@ -32,7 +121,6 @@ NAS 侧零安装——所有操作通过 SSH 执行标准 Docker 命令。
 | `NASPANEL_PUBLIC_KEY` | 服务端 ed25519 公钥（base64） | `M3xMK8F...` |
 
 ```powershell
-# Windows（当前窗口生效，然后启动客户端）
 $env:NASPANEL_SERVER = "https://license.example.com"
 $env:NASPANEL_PUBLIC_KEY = "你的服务端公钥"
 .\NasPanel.exe
@@ -45,52 +133,38 @@ NASPANEL_PUBLIC_KEY=你的公钥 \
 cargo run --manifest-path src-tauri/Cargo.toml
 ```
 
-客户端启动时会打印/使用这两个值；不设则用内置的官方地址与公钥。
+### 情况二：自己实现一套兼容的服务端
 
-### 情况二：你自己实现一套兼容的服务端
-
-需要提供与官方一致的接口（见 `src-tauri/src/repo_client.rs` 与 `license_client.rs`）：
+需要提供与官方一致的接口（参考 `src-tauri/src/repo_client.rs` 与 `license_client.rs`）：
 
 - `GET /healthz` → `{ ok, public_key }`
 - `POST /api/activate` `{ code, machine_id }` → `{ license: { payload, signature } }`
 - `GET /api/manifest`（Bearer license）→ 签名 manifest
 - `GET /api/file/<path>`（Bearer license）→ 模板文件
 
-manifest 的签名规则、文件清单格式、tier 过滤都在 `repo_client.rs` 里，按它实现即可。
+manifest 的签名规则、文件清单格式、tier 过滤都在 `repo_client.rs` 里。
 
 ### 自动更新地址
 
-更新端点在 `src-tauri/tauri.conf.json` 的 `plugins.updater.endpoints`，默认是官方的 `latest.json`。**自己构建分发时需要改这里**，并使用你自己的更新签名密钥对（`tauri signer generate`），否则客户端不会接受你的更新包。
+更新端点在 `src-tauri/tauri.conf.json` 的 `plugins.updater.endpoints`，默认指向官方 `latest.json`。自己分发时需要改这里，并用自己的更新签名密钥对（`tauri signer generate`），否则客户端不会接受你的更新包。
 
-## 构建
+---
 
-依赖：Node.js 20+、Rust 1.77+、Windows 下需 WebView2 运行时。
+## 参与贡献
 
-```bash
-npm ci
-npm run build          # 前端（Vue + Vite）
-cd src-tauri && cargo test
-npm run tauri build    # 生成 NSIS 安装包
-```
+- 提 Issue：[github.com/yylx888/naspanel/issues](https://github.com/yylx888/naspanel/issues)
+- 提 PR 前请先开 Issue 讨论；提交前跑 `npm run typecheck` 与 `cargo test --lib`
+- 代码风格：Rust 用 `cargo fmt`；前端颜色/间距一律走 `src/styles/tokens.css` 的设计令牌
+- 安全漏洞请勿开公开 Issue，见 [SECURITY.md](SECURITY.md)
 
-首次运行向导会从官方服务器下载对应厂商 skill 包（约 3MB，含 sha256 校验），不再随安装包分发。
+---
 
-## 项目结构
+## 许可与商标
 
-```
-src/            Vue 3 前端（视图、组件、store）
-src-tauri/      Tauri 2 Rust 后端
-  src/          SSH、Docker 引擎、模板仓库同步、授权、skill
-  capabilities/ Tauri 权限
-tests/          端到端与 SSH 冒烟测试
-```
+- 代码：[GNU AGPL-3.0](LICENSE)，可自由使用、修改、分发（含商用）；修改版需同样以 AGPL-3.0 开源
+- **名称「NasPanel」与 Logo 不在授权范围**，修改版请改名，详见 [NOTICE](NOTICE)
+- 模板仓库、授权服务、运营总台、官网为闭源商业内容，不在本仓库
 
-## 安全
+## 免责声明
 
-发现漏洞请勿开公开 issue，按 [SECURITY.md](SECURITY.md) 私下报告。
-
-## 开发说明
-
-- 前端：`npm run dev`，浏览器模式使用模拟数据
-- 调试真实窗口：设置 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9333"` 后启动 exe
-- 所有 UI 颜色/间距走 `src/styles/tokens.css`，不要写死 hex
+本软件仅提供应用部署与管理能力，不提供任何影视资源、下载源或内容。请遵守所在地区法律法规与各服务条款，风险自负。
