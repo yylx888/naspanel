@@ -1,6 +1,11 @@
-# NasPanel
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/banner-dark.png" />
+    <img src="./.github/assets/banner-light.png" alt="naspanel" width="100%" />
+  </picture>
+</p>
 
-**让 NAS 真正会用 Docker 的 Windows 桌面客户端。**
+**让 NAS 真正会用 Docker 的 Windows 桌面客户端**：不用改系统、不用先装面板，点几下装好一整套服务。
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![CI](https://github.com/yylx888/naspanel/actions/workflows/ci.yml/badge.svg)](https://github.com/yylx888/naspanel/actions/workflows/ci.yml)
