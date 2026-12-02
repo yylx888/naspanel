@@ -20,13 +20,47 @@ NAS 侧零安装——所有操作通过 SSH 执行标准 Docker 命令。
 - 运营总台
 - 官网与发布流水线
 
-客户端默认连接官方服务（`https://naspanel.online`）以获取 public key 与模板。自行构建时可通过环境变量替换：
+客户端默认连接官方服务（`https://naspanel.online`）获取公钥与模板。**授权服务本身闭源**，所以「指向自己的服务端」分两种情况。
+
+### 情况一：你有官方授权服务的部署（自建或购买）
+
+不用改代码，启动前设两个环境变量即可：
+
+| 变量 | 作用 | 示例 |
+|---|---|---|
+| `NASPANEL_SERVER` | 授权 / 仓库服务地址 | `https://license.example.com` |
+| `NASPANEL_PUBLIC_KEY` | 服务端 ed25519 公钥（base64） | `M3xMK8F...` |
+
+```powershell
+# Windows（当前窗口生效，然后启动客户端）
+$env:NASPANEL_SERVER = "https://license.example.com"
+$env:NASPANEL_PUBLIC_KEY = "你的服务端公钥"
+.\NasPanel.exe
+```
 
 ```bash
-NASPANEL_BASE_URL=https://your-server \
-NASPANEL_PUBLIC_KEY=<base64 ed25519 public key> \
-cargo build --release
+# 或者从源码跑
+NASPANEL_SERVER=https://license.example.com \
+NASPANEL_PUBLIC_KEY=你的公钥 \
+cargo run --manifest-path src-tauri/Cargo.toml
 ```
+
+客户端启动时会打印/使用这两个值；不设则用内置的官方地址与公钥。
+
+### 情况二：你自己实现一套兼容的服务端
+
+需要提供与官方一致的接口（见 `src-tauri/src/repo_client.rs` 与 `license_client.rs`）：
+
+- `GET /healthz` → `{ ok, public_key }`
+- `POST /api/activate` `{ code, machine_id }` → `{ license: { payload, signature } }`
+- `GET /api/manifest`（Bearer license）→ 签名 manifest
+- `GET /api/file/<path>`（Bearer license）→ 模板文件
+
+manifest 的签名规则、文件清单格式、tier 过滤都在 `repo_client.rs` 里，按它实现即可。
+
+### 自动更新地址
+
+更新端点在 `src-tauri/tauri.conf.json` 的 `plugins.updater.endpoints`，默认是官方的 `latest.json`。**自己构建分发时需要改这里**，并使用你自己的更新签名密钥对（`tauri signer generate`），否则客户端不会接受你的更新包。
 
 ## 构建
 
