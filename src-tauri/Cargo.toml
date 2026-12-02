@@ -1,0 +1,32 @@
+[package]
+name = "naspanel"
+version = "0.1.1"
+description = "NasPanel - Windows desktop client for Docker apps on your NAS"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "naspanel_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+flate2 = "1.1.11"
+sha2 = "0.10.9"
+ed25519-dalek = "2"
+ureq = "2"
+base64 = "0.22"
+chrono = "0.4.45"
+toml = "0.8"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+tar = "0.4"
+
+[dev-dependencies]
+serde_yaml = "0.9.34"

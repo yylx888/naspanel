@@ -1,0 +1,19 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Tauri 构建产物
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# 运行数据 / 调试产物
+webview-data/
+.tmp/
+*.log
+
+# 编辑器
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store

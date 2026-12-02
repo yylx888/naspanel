@@ -1,0 +1,182 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import StoreCard from '@/components/StoreCard.vue'
+import InstallDialog from '@/components/InstallDialog.vue'
+import StatCard from '@/components/StatCard.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import { usePanelStore } from '@/stores/panel'
+import { CATEGORIES } from '@/data/mock'
+import type { AppDef } from '@/types'
+
+const store = usePanelStore()
+
+onMounted(() => {
+  // 同步过仓库就用仓库模板；没有则保持内置
+  void store.loadCatalog()
+})
+const category = ref('全部')
+const sort = ref<'default' | 'name'>('default')
+const drawer = ref(false)
+const current = ref<AppDef | null>(null)
+
+const list = computed(() => {
+  const kw = (store.keyword ?? '').trim().toLowerCase()
+  const arr = store.catalog.filter((a) => {
+    const byCat = category.value === '全部' || a.category === category.value
+    const byKw = !kw || a.name.toLowerCase().includes(kw) || a.summary.includes(kw)
+    return byCat && byKw
+  })
+  if (sort.value === 'name') arr.sort((a, b) => a.name.localeCompare(b.name))
+  return arr
+})
+
+const stats = computed(() => {
+  const total = store.catalog.length
+  const deployed = store.instances.length
+  return [
+    { label: '项目总数', value: total, sub: '云仓库模板', tone: 'primary' as const, icon: 'Files' },
+    { label: '已部署', value: deployed, sub: `${store.runningCount} 个容器运行中`, tone: 'success' as const, icon: 'CircleCheck' },
+    { label: '未部署', value: total - deployed, sub: '等待部署配置', tone: 'danger' as const, icon: 'Box' },
+    { label: '运行异常', value: store.errorCount, sub: store.errorCount ? '需要处理' : '服务状态正常', tone: 'warning' as const, icon: 'WarningFilled' },
+    { label: '运行容器', value: `${store.runningCount}/${store.instances.length}`, sub: '0 个未运行', tone: 'primary' as const, icon: 'Monitor' },
+  ]
+})
+
+function open(app: AppDef) {
+  current.value = app
+  drawer.value = true
+}
+
+const syncing = ref(false)
+async function syncTemplates() {
+  syncing.value = true
+  try {
+    const r = await store.syncRepo()
+    ElMessage.success(
+      `已同步 ${r.repoVersion}：共 ${r.total} 个模板，更新 ${r.changed.length} 个（下载 ${r.downloadedFiles} 个文件）`,
+    )
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : String(e))
+  } finally {
+    syncing.value = false
+  }
+}
+</script>
+
+<template>
+  <div>
+    <!-- 顶部统计条带 -->
+    <div class="stats">
+      <StatCard
+        v-for="s in stats"
+        :key="s.label"
+        :label="s.label"
+        :value="s.value"
+        :sub="s.sub"
+        :tone="s.tone"
+        :icon="s.icon"
+      />
+    </div>
+
+    <!-- 筛选栏 -->
+    <div class="filter">
+      <div class="chips">
+        <button
+          v-for="c in CATEGORIES"
+          :key="c"
+          class="chip"
+          :class="{ 'is-active': category === c }"
+          @click="category = c"
+        >
+          {{ c }}
+        </button>
+      </div>
+      <div class="filter__right">
+        <span v-if="store.repo.version" class="filter__count">
+          仓库 {{ store.repo.version }} · {{ store.repo.total }} 个模板
+        </span>
+        <span v-else class="filter__count">{{ list.length }} 个</span>
+        <el-button size="small" :loading="syncing" @click="syncTemplates">同步模板</el-button>
+        <el-select v-model="sort" size="small" style="width: 108px">
+          <el-option label="默认排序" value="default" />
+          <el-option label="按名称" value="name" />
+        </el-select>
+      </div>
+    </div>
+
+    <!-- 应用网格 -->
+    <div v-if="list.length" class="grid">
+      <StoreCard
+        v-for="app in list"
+        :key="app.key"
+        :app="app"
+        :installed="store.isInstalled(app.key)"
+        @open="open"
+      />
+    </div>
+    <EmptyState v-else title="没有匹配的应用" desc="换个关键词，或选择「全部」分类看看" />
+
+    <InstallDialog v-model="drawer" :app="current" />
+  </div>
+</template>
+
+<style scoped>
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+}
+.chip {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid var(--np-line);
+  background: var(--np-fill-a);
+  color: var(--np-text-3);
+  font-size: var(--np-fs-sm);
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.chip:hover {
+  color: var(--np-text-2);
+  background: var(--np-fill-b);
+}
+.chip.is-active {
+  color: var(--np-primary-text);
+  background: var(--np-primary-weak);
+  border-color: var(--np-primary-line);
+  box-shadow: 0 0 14px rgba(59, 130, 246, 0.16);
+}
+.filter__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.filter__count {
+  font-size: var(--np-fs-xs);
+  color: var(--np-text-4);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+</style>

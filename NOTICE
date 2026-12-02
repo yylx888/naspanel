@@ -1,0 +1,29 @@
+NasPanel
+Copyright (C) 2026 NasPanel authors
+
+This product is licensed under the GNU Affero General Public License v3.0
+(see LICENSE). The following notices apply in addition to that license.
+
+## Trademarks
+
+The names "NasPanel" and "NasPanel 运营总台", and the NasPanel logo, are
+trademarks of the copyright holder. The AGPL-3.0 license grants rights to the
+source code only. It does not grant permission to use these names or logos in
+a modified version, or in any way that suggests the original author endorses
+your fork. If you distribute a modified version, please rename it.
+
+## Third-party components
+
+Bundled or linked third-party software:
+
+- Tauri (Apache-2.0 / MIT)
+- Vue 3, Vue Router, Pinia (MIT)
+- Element Plus (MIT)
+- ed25519-dalek (BSD-3-Clause)
+- OpenSSH client — used as an external program on the user's machine
+- zspace-nas-agent-toolkit (MIT) — downloaded at first run, not bundled
+- fnos-cli toolkit (MIT, Guangzhou TR Intelligent Manufacturing Technology Co., Ltd.)
+  — downloaded at first run, not bundled
+
+Vendor skill packages are downloaded from the official server on first use and
+retain their own LICENSE files inside the package.

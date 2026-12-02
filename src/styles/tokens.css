@@ -1,0 +1,181 @@
+/* =========================================================
+   NasPanel 主题变量
+   浅色为默认值，html.dark 覆盖为深色控制台
+   ========================================================= */
+:root {
+  /* 底色 */
+  --np-bg: #f4f6fa;
+  --np-bg-2: #ffffff;
+  --np-titlebar: #ffffff;
+  --np-surface: #ffffff;
+  --np-surface-2: #f7f9fc;
+  --np-surface-3: #eef2f8;
+
+  /* 描边 */
+  --np-line: rgba(15, 23, 42, 0.08);
+  --np-line-strong: rgba(15, 23, 42, 0.14);
+
+  /* 半透明填充（深色用白，浅色用黑） */
+  --np-fill-a: rgba(15, 23, 42, 0.03);
+  --np-fill-b: rgba(15, 23, 42, 0.06);
+  --np-fill-c: rgba(15, 23, 42, 0.1);
+
+  /* 文字 */
+  --np-text: #16203a;
+  --np-text-2: #475467;
+  --np-text-3: #6b7688;
+  --np-text-4: #98a2b3;
+
+  /* 主色与语义色 */
+  --np-primary: #2f6bff;
+  --np-primary-hover: #1f57e6;
+  --np-primary-weak: rgba(47, 107, 255, 0.1);
+  --np-primary-line: rgba(47, 107, 255, 0.32);
+  --np-primary-text: #1d4ed8;
+  --np-success: #12a150;
+  --np-success-weak: rgba(18, 161, 80, 0.1);
+  --np-success-text: #0f7b3c;
+  --np-warning: #d97706;
+  --np-warning-weak: rgba(217, 119, 6, 0.1);
+  --np-warning-text: #b45309;
+  --np-danger: #dc2626;
+  --np-danger-weak: rgba(220, 38, 38, 0.09);
+  --np-danger-text: #c02626;
+  --np-plus: #7c3aed;
+  --np-plus-weak: rgba(124, 58, 237, 0.1);
+  --np-cyan: #0891b2;
+
+  /* 间距刻度（4/8 节奏，来自 UI/UX 规范） */
+  --np-space-1: 4px;
+  --np-space-2: 8px;
+  --np-space-3: 12px;
+  --np-space-4: 16px;
+  --np-space-5: 24px;
+  --np-space-6: 32px;
+  --np-space-7: 48px;
+
+  /* 字号刻度 */
+  --np-fs-xs: 11.5px;
+  --np-fs-sm: 12.5px;
+  --np-fs-md: 13px;
+  --np-fs-lg: 15px;
+  --np-fs-xl: 19px;
+  --np-fs-2xl: 24px;
+  --np-fs-3xl: 25px;
+
+  /* 焦点环：深浅两套主题共用同一语义 */
+  --np-focus-ring: 0 0 0 2px var(--np-bg), 0 0 0 4px rgba(47, 107, 255, 0.55);
+  --np-duration-fast: 120ms;
+  --np-duration: 180ms;
+  --np-ease: cubic-bezier(0.2, 0, 0.2, 1);
+
+  /* 代码/日志块（深浅主题共用一套语义） */
+  --np-code-bg: #0b111b;
+  --np-code-text: #c8d3e6;
+  --np-code-dim: #5b7bd5;
+  --np-on-brand: #ffffff;
+
+  /* 形状与阴影 */
+  --np-radius: 12px;
+  --np-radius-sm: 8px;
+  --np-radius-lg: 16px;
+  --np-card-top: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 55%);
+  --np-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 18px rgba(16, 24, 40, 0.04);
+  --np-shadow-hover: 0 12px 30px rgba(16, 24, 40, 0.1);
+  --np-shadow-pop: 0 24px 60px rgba(16, 24, 40, 0.18);
+  --np-glow-primary: 0 0 0 1px rgba(47, 107, 255, 0.35), 0 0 20px rgba(47, 107, 255, 0.16);
+  --np-hover-ring: rgba(255, 255, 255, 0.9);
+
+  /* Element Plus（浅色） */
+  --el-color-primary: #2f6bff;
+  --el-color-primary-light-3: #6a93ff;
+  --el-color-primary-light-5: #96b4ff;
+  --el-color-primary-light-7: #c2d3ff;
+  --el-color-primary-light-8: #d6e2ff;
+  --el-color-primary-light-9: #eef3ff;
+  --el-color-primary-dark-2: #1f57e6;
+  --el-color-success: #12a150;
+  --el-color-warning: #d97706;
+  --el-color-danger: #dc2626;
+  --el-color-info: #98a2b3;
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-font-family: -apple-system, 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    'PingFang SC', 'Hiragino Sans GB', sans-serif;
+}
+
+/* ================= 深色 ================= */
+html.dark {
+  --np-bg: #0a0e15;
+  --np-bg-2: #0e131c;
+  --np-titlebar: #080b11;
+  --np-surface: #131a24;
+  --np-surface-2: #18202c;
+  --np-surface-3: #1e2735;
+
+  --np-line: rgba(255, 255, 255, 0.09);
+  --np-line-strong: rgba(255, 255, 255, 0.16);
+
+  --np-fill-a: rgba(255, 255, 255, 0.03);
+  --np-fill-b: rgba(255, 255, 255, 0.06);
+  --np-fill-c: rgba(255, 255, 255, 0.1);
+
+  --np-text: #e8edf6;
+  --np-text-2: #a9b4c6;
+  --np-text-3: #8b98ad;
+  --np-text-4: #6f7c93;
+
+  --np-primary: #3b82f6;
+  --np-primary-hover: #5b96f8;
+  --np-primary-weak: rgba(59, 130, 246, 0.14);
+  --np-primary-line: rgba(59, 130, 246, 0.38);
+  --np-primary-text: #7aaeff;
+  --np-success: #22c55e;
+  --np-success-weak: rgba(34, 197, 94, 0.14);
+  --np-success-text: #4ade80;
+  --np-warning: #f59e0b;
+  --np-warning-weak: rgba(245, 158, 11, 0.14);
+  --np-warning-text: #fbbf24;
+  --np-danger: #ef4444;
+  --np-danger-weak: rgba(239, 68, 68, 0.14);
+  --np-danger-text: #f87171;
+  --np-plus: #a78bfa;
+  --np-plus-weak: rgba(167, 139, 250, 0.14);
+  --np-cyan: #22d3ee;
+
+  --np-card-top: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 55%);
+  --np-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.32);
+  --np-shadow-hover: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 14px 36px rgba(0, 0, 0, 0.5);
+  --np-shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.6);
+  --np-glow-primary: 0 0 0 1px rgba(59, 130, 246, 0.4), 0 0 24px rgba(59, 130, 246, 0.22);
+  --np-hover-ring: rgba(255, 255, 255, 0.22);
+  --np-focus-ring: 0 0 0 2px var(--np-bg), 0 0 0 4px rgba(96, 165, 250, 0.65);
+
+  /* Element Plus（深色） */
+  --el-color-primary: #3b82f6;
+  --el-color-primary-light-3: #3168c4;
+  --el-color-primary-light-5: #2a559e;
+  --el-color-primary-light-7: #21406f;
+  --el-color-primary-light-8: #1b3459;
+  --el-color-primary-light-9: #16273f;
+  --el-color-primary-dark-2: #5b96f8;
+  --el-color-success: #22c55e;
+  --el-color-warning: #f59e0b;
+  --el-color-danger: #ef4444;
+  --el-color-info: #8b98ad;
+  --el-bg-color: #131a24;
+  --el-bg-color-page: #0a0e15;
+  --el-bg-color-overlay: #18202c;
+  --el-text-color-primary: #e8edf6;
+  --el-text-color-regular: #a9b4c6;
+  --el-text-color-secondary: #8b98ad;
+  --el-text-color-placeholder: #6f7c93;
+  --el-border-color: rgba(255, 255, 255, 0.13);
+  --el-border-color-light: rgba(255, 255, 255, 0.07);
+  --el-border-color-lighter: rgba(255, 255, 255, 0.05);
+  --el-fill-color-blank: #131a24;
+  --el-fill-color: #18202c;
+  --el-fill-color-light: #1e2735;
+  --el-fill-color-lighter: #18202c;
+  --el-box-shadow-light: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
