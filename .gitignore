@@ -17,3 +17,6 @@ webview-data/
 !.vscode/extensions.json
 .idea/
 .DS_Store
+
+# 开发期截图，不进公开仓库
+.shots/
