@@ -13,7 +13,6 @@ mod testutil;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use base64::Engine as _;
 use serde::Serialize;
 use ssh::{NasConn, SshClient};
 use tauri::Manager;
@@ -56,7 +55,8 @@ fn repo_cache_dir() -> PathBuf {
 
 /// 正式发布前替换成生产公钥（或通过 NASPANEL_PUBLIC_KEY 覆盖）
 fn public_key() -> String {
-    std::env::var("NASPANEL_PUBLIC_KEY").unwrap_or_else(|_| repo_client::DEFAULT_PUBLIC_KEY.to_string())
+    std::env::var("NASPANEL_PUBLIC_KEY")
+        .unwrap_or_else(|_| repo_client::DEFAULT_PUBLIC_KEY.to_string())
 }
 
 /// 授权/仓库服务器地址：只认内置常量或构建时环境变量，不接受运行时参数
@@ -141,7 +141,10 @@ async fn list_containers(conn: NasConn) -> Result<Vec<docker::ContainerRow>, Str
         let client = SshClient::new(conn, &dir)?;
         let (code, out) = client.sudo(&docker::ps_command())?;
         if code != 0 {
-            return Err(format!("读取容器列表失败（退出码 {code}）：{}", brief(&out)));
+            return Err(format!(
+                "读取容器列表失败（退出码 {code}）：{}",
+                brief(&out)
+            ));
         }
         Ok(docker::parse_ps(&out))
     })
@@ -190,7 +193,10 @@ async fn deploy_app(
         let prepare = docker::prepare_script(&spec)?;
         let (code, out) = client.sudo(&prepare)?;
         if code != 0 {
-            return Err(format!("写入 compose 失败（退出码 {code}）：{}", brief(&out)));
+            return Err(format!(
+                "写入 compose 失败（退出码 {code}）：{}",
+                brief(&out)
+            ));
         }
 
         // 先看镜像是否已在本机：有就完全跳过拉取（NAS 没镜像源也能装）
@@ -222,7 +228,10 @@ async fn deploy_app(
             return Err(format!("启动失败（退出码 {ucode}）：{}", brief(&uout)));
         }
         emit("部署完成");
-        Ok(ExecResult { code: 0, output: uout })
+        Ok(ExecResult {
+            code: 0,
+            output: uout,
+        })
     })
     .await
     .map_err(|e| format!("任务异常：{e}"))?
@@ -230,7 +239,11 @@ async fn deploy_app(
 
 /// 启停/重启
 #[tauri::command]
-async fn container_action(conn: NasConn, container: String, action: String) -> Result<ExecResult, String> {
+async fn container_action(
+    conn: NasConn,
+    container: String,
+    action: String,
+) -> Result<ExecResult, String> {
     let dir = work_dir();
     let script = docker::action_script(&container, &action)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -258,7 +271,11 @@ async fn container_logs(conn: NasConn, container: String, tail: u32) -> Result<S
 
 /// 卸载（keepData=false 时把数据目录移入 .trash）
 #[tauri::command]
-async fn remove_app(conn: NasConn, spec: spec::DeploySpec, keep_data: bool) -> Result<ExecResult, String> {
+async fn remove_app(
+    conn: NasConn,
+    spec: spec::DeploySpec,
+    keep_data: bool,
+) -> Result<ExecResult, String> {
     let dir = work_dir();
     let script = docker::remove_script(&spec, keep_data)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -279,7 +296,10 @@ async fn update_app(conn: NasConn, spec: spec::DeploySpec) -> Result<ExecResult,
         let client = SshClient::new(conn, &dir)?;
         let (code, output) = client.sudo(&script)?;
         if code == 5 {
-            return Err(format!("更新失败，已自动回滚到旧版本。\n{}", brief(&output)));
+            return Err(format!(
+                "更新失败，已自动回滚到旧版本。\n{}",
+                brief(&output)
+            ));
         }
         if code != 0 {
             return Err(format!("更新失败（退出码 {code}）：{}", brief(&output)));
@@ -364,9 +384,11 @@ async fn skill_login_url(
         return Err("品牌标识不合法".into());
     }
     let dir = skills_dir().join(&brand);
-    tauri::async_runtime::spawn_blocking(move || skill::login_begin(&brand, &dir, &host, port, &profile))
-        .await
-        .map_err(|e| format!("任务异常：{e}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        skill::login_begin(&brand, &dir, &host, port, &profile)
+    })
+    .await
+    .map_err(|e| format!("任务异常：{e}"))?
 }
 
 /// 用一次性授权码完成登录
@@ -411,8 +433,13 @@ async fn license_activate(
     tauri::async_runtime::spawn_blocking(move || {
         let client = SshClient::new(conn, &dir)?;
         let machine_id = license_client::machine_code(&client)?;
-        let info =
-            license_client::activate_with_email(&url, &code, &machine_id, email.as_deref().unwrap_or(""), &pk)?;
+        let info = license_client::activate_with_email(
+            &url,
+            &code,
+            &machine_id,
+            email.as_deref().unwrap_or(""),
+            &pk,
+        )?;
         license_client::save(&license_path(), &info)?;
         Ok(info)
     })
@@ -450,10 +477,12 @@ async fn repo_sync(base_url: Option<String>) -> Result<repo_client::SyncReport, 
     let url = fixed_base_url();
     let pk = public_key();
     tauri::async_runtime::spawn_blocking(move || {
-        let info = license_client::load(&license_path(), &pk)
-            .ok_or("还没激活：先在向导里输入授权码")?;
+        let info =
+            license_client::load(&license_path(), &pk).ok_or("还没激活：先在向导里输入授权码")?;
         if info.update_until < chrono::Utc::now().timestamp() {
-            return Err("模板更新已到期：已装的应用继续可用，但拉不到新模板；续费后可继续同步".into());
+            return Err(
+                "模板更新已到期：已装的应用继续可用，但拉不到新模板；续费后可继续同步".into(),
+            );
         }
         repo_client::sync(&url, &info.token, &pk, &info.tier, &dir)
     })
@@ -490,8 +519,8 @@ async fn repo_check(base_url: Option<String>) -> Result<RepoCheck, String> {
     let url = fixed_base_url();
     let pk = public_key();
     tauri::async_runtime::spawn_blocking(move || {
-        let info = license_client::load(&license_path(), &pk)
-            .ok_or("还没激活：先在向导里输入授权码")?;
+        let info =
+            license_client::load(&license_path(), &pk).ok_or("还没激活：先在向导里输入授权码")?;
         let remote = repo_client::remote_version(&url, &info.token)?;
         let local = repo_client::local_version(&dir);
         Ok(RepoCheck {
@@ -544,7 +573,10 @@ async fn tunnel_apply(conn: NasConn, spec: frp::TunnelSpec) -> Result<ExecResult
         let script = frp::install_script(&spec)?;
         let (code, output) = client.sudo(&script)?;
         if code != 0 {
-            return Err(format!("frpc 部署失败（退出码 {code}）：{}", brief(&output)));
+            return Err(format!(
+                "frpc 部署失败（退出码 {code}）：{}",
+                brief(&output)
+            ));
         }
         Ok(ExecResult { code, output })
     })
@@ -586,7 +618,10 @@ fn frps_install_script(port: Option<u16>, token: String, dashboard_port: Option<
 
 /// 创建备份（tar.gz + sha256），返回一行结果
 #[tauri::command]
-async fn backup_create(conn: NasConn, spec: backup::BackupSpec) -> Result<backup::BackupEntry, String> {
+async fn backup_create(
+    conn: NasConn,
+    spec: backup::BackupSpec,
+) -> Result<backup::BackupEntry, String> {
     let dir = work_dir();
     tauri::async_runtime::spawn_blocking(move || {
         let client = SshClient::new(conn, &dir)?;
@@ -614,7 +649,10 @@ async fn backup_create(conn: NasConn, spec: backup::BackupSpec) -> Result<backup
 
 /// 列出备份
 #[tauri::command]
-async fn backup_list(conn: NasConn, backup_dir: String) -> Result<Vec<backup::BackupEntry>, String> {
+async fn backup_list(
+    conn: NasConn,
+    backup_dir: String,
+) -> Result<Vec<backup::BackupEntry>, String> {
     let dir = work_dir();
     tauri::async_runtime::spawn_blocking(move || {
         let client = SshClient::new(conn, &dir)?;
@@ -662,7 +700,11 @@ async fn backup_delete(conn: NasConn, file: String) -> Result<String, String> {
 
 /// 把备份拉到本机
 #[tauri::command]
-async fn backup_download(conn: NasConn, remote_file: String, local_file: String) -> Result<String, String> {
+async fn backup_download(
+    conn: NasConn,
+    remote_file: String,
+    local_file: String,
+) -> Result<String, String> {
     let dir = work_dir();
     tauri::async_runtime::spawn_blocking(move || {
         let client = SshClient::new(conn, &dir)?;
@@ -686,15 +728,16 @@ async fn backup_migrate(
         client.upload(&local_file, &remote_file)?;
         let (code, out) = client.sudo(&backup::import_script(&spec, &remote_file))?;
         if code != 0 {
-            return Err(format!("目标 NAS 上恢复失败（退出码 {code}）：{}", brief(&out)));
+            return Err(format!(
+                "目标 NAS 上恢复失败（退出码 {code}）：{}",
+                brief(&out)
+            ));
         }
         Ok(out.trim().to_string())
     })
     .await
     .map_err(|e| format!("任务异常：{e}"))?
 }
-
-
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -814,13 +857,17 @@ pub fn run() {
                 let _ = RESOURCE_DIR.set(exe_dir.join("resources"));
             }
 
-            tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
-                .title("NasPanel · NAS 应用管理")
-                .inner_size(1280.0, 840.0)
-                .min_inner_size(1080.0, 700.0)
-                .decorations(false)
-                .data_directory(data_dir)
-                .build()?;
+            tauri::WebviewWindowBuilder::new(
+                app,
+                "main",
+                tauri::WebviewUrl::App("index.html".into()),
+            )
+            .title("NasPanel · NAS 应用管理")
+            .inner_size(1280.0, 840.0)
+            .min_inner_size(1080.0, 700.0)
+            .decorations(false)
+            .data_directory(data_dir)
+            .build()?;
             Ok(())
         })
         .run(tauri::generate_context!())

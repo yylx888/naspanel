@@ -60,7 +60,11 @@ impl Payload {
         if tier == "plus" {
             self.items.clone()
         } else {
-            self.items.iter().filter(|i| i.tier == "base").cloned().collect()
+            self.items
+                .iter()
+                .filter(|i| i.tier == "base")
+                .cloned()
+                .collect()
         }
     }
 }
@@ -100,14 +104,22 @@ pub fn verify_manifest(public_b64: &str, signed: &SignedManifest) -> Result<Payl
 }
 
 pub fn verify_b64(public_b64: &str, payload: &[u8], signature_b64: &str) -> Result<(), String> {
-    let pk = B64.decode(public_b64.trim()).map_err(|e| format!("公钥解码失败：{e}"))?;
-    let pk: [u8; 32] = pk.as_slice().try_into().map_err(|_| "公钥长度必须是 32 字节")?;
+    let pk = B64
+        .decode(public_b64.trim())
+        .map_err(|e| format!("公钥解码失败：{e}"))?;
+    let pk: [u8; 32] = pk
+        .as_slice()
+        .try_into()
+        .map_err(|_| "公钥长度必须是 32 字节")?;
     let key = VerifyingKey::from_bytes(&pk).map_err(|e| format!("公钥无效：{e}"))?;
 
     let sig = B64
         .decode(signature_b64.trim())
         .map_err(|e| format!("签名解码失败：{e}"))?;
-    let sig: [u8; 64] = sig.as_slice().try_into().map_err(|_| "签名长度必须是 64 字节")?;
+    let sig: [u8; 64] = sig
+        .as_slice()
+        .try_into()
+        .map_err(|_| "签名长度必须是 64 字节")?;
     key.verify_strict(payload, &Signature::from_bytes(&sig))
         .map_err(|_| "签名校验失败（数据被改过或公钥不对）".to_string())
 }
@@ -144,11 +156,22 @@ pub fn files_to_fetch(item: &Item, index: &Index) -> Vec<FileEntry> {
 }
 
 /// 下载并落盘（路径做了穿越防护）
-pub fn download_file(base_url: &str, token: &str, item: &Item, file: &FileEntry, cache_dir: &Path) -> Result<(), String> {
+pub fn download_file(
+    base_url: &str,
+    token: &str,
+    item: &Item,
+    file: &FileEntry,
+    cache_dir: &Path,
+) -> Result<(), String> {
     if file.path.contains("..") || file.path.starts_with('/') || file.path.contains('\\') {
         return Err(format!("模板文件路径不合法：{}", file.path));
     }
-    let url = format!("{}/api/file/{}/{}", base_url.trim_end_matches('/'), item.file, file.path);
+    let url = format!(
+        "{}/api/file/{}/{}",
+        base_url.trim_end_matches('/'),
+        item.file,
+        file.path
+    );
     let resp = ureq::get(&url)
         .set("Authorization", &format!("Bearer {token}"))
         .timeout(std::time::Duration::from_secs(60))
@@ -161,7 +184,10 @@ pub fn download_file(base_url: &str, token: &str, item: &Item, file: &FileEntry,
 
     let got = sha256_hex(&bytes);
     if got != file.sha256 {
-        return Err(format!("文件校验失败：{}（期望 {}，实际 {got}）", file.path, file.sha256));
+        return Err(format!(
+            "文件校验失败：{}（期望 {}，实际 {got}）",
+            file.path, file.sha256
+        ));
     }
 
     let dest = cache_dir.join("files").join(&item.file).join(&file.path);
@@ -333,15 +359,19 @@ pub struct RepoApp {
 
 /// 从缓存里的 meta.json 拼出模板定义；字段缺失一律给安全默认值
 pub fn parse_meta(key: &str, manifest: &Item, raw: &str) -> Result<RepoApp, String> {
-    let v: serde_json::Value =
-        serde_json::from_str(raw).map_err(|e| format!("{} 的 meta.json 解析失败：{e}", manifest.key))?;
+    let v: serde_json::Value = serde_json::from_str(raw)
+        .map_err(|e| format!("{} 的 meta.json 解析失败：{e}", manifest.key))?;
     let get_str = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
 
     let mut ports = Vec::new();
     if let Some(arr) = v.get("ports").and_then(|x| x.as_array()) {
         for p in arr {
             ports.push(RepoPort {
-                name: p.get("name").and_then(|x| x.as_str()).unwrap_or("web").to_string(),
+                name: p
+                    .get("name")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("web")
+                    .to_string(),
                 container: p.get("container").and_then(|x| x.as_u64()).unwrap_or(0) as u16,
                 host: p.get("host").and_then(|x| x.as_u64()).unwrap_or(0) as u16,
                 protocol: p
@@ -349,7 +379,11 @@ pub fn parse_meta(key: &str, manifest: &Item, raw: &str) -> Result<RepoApp, Stri
                     .and_then(|x| x.as_str())
                     .unwrap_or("http")
                     .to_string(),
-                path: p.get("path").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                path: p
+                    .get("path")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
             });
         }
     }
@@ -358,14 +392,26 @@ pub fn parse_meta(key: &str, manifest: &Item, raw: &str) -> Result<RepoApp, Stri
     if let Some(arr) = v.get("volumes").and_then(|x| x.as_array()) {
         for vol in arr {
             volumes.push(RepoVolume {
-                key: vol.get("key").and_then(|x| x.as_str()).unwrap_or("data").to_string(),
+                key: vol
+                    .get("key")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("data")
+                    .to_string(),
                 container: vol
                     .get("container")
                     .and_then(|x| x.as_str())
                     .unwrap_or("")
                     .to_string(),
-                mode: vol.get("mode").and_then(|x| x.as_str()).unwrap_or("rw").to_string(),
-                shared: vol.get("shared").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                mode: vol
+                    .get("mode")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("rw")
+                    .to_string(),
+                shared: vol
+                    .get("shared")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
             });
         }
     }
@@ -374,16 +420,32 @@ pub fn parse_meta(key: &str, manifest: &Item, raw: &str) -> Result<RepoApp, Stri
     if let Some(arr) = v.get("env").and_then(|x| x.as_array()) {
         for e in arr {
             env.push(RepoEnv {
-                key: e.get("key").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-                label: e.get("label").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-                default: e.get("default").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                key: e
+                    .get("key")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                label: e
+                    .get("label")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                default: e
+                    .get("default")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 secret: e.get("secret").and_then(|x| x.as_bool()).unwrap_or(false),
             });
         }
     }
 
     let health = v.get("health").map(|h| RepoHealth {
-        path: h.get("path").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+        path: h
+            .get("path")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
         port: h.get("port").and_then(|x| x.as_u64()).unwrap_or(0) as u16,
         start_period: h.get("timeout").and_then(|x| x.as_u64()).unwrap_or(60) as u32,
     });
@@ -454,8 +516,16 @@ mod tests {
             sha256: "dir".into(),
             size: 10,
             files: vec![
-                FileEntry { path: "meta.json".into(), sha256: "a".into(), size: 1 },
-                FileEntry { path: "compose.yaml".into(), sha256: "b".into(), size: 1 },
+                FileEntry {
+                    path: "meta.json".into(),
+                    sha256: "a".into(),
+                    size: 1,
+                },
+                FileEntry {
+                    path: "compose.yaml".into(),
+                    sha256: "b".into(),
+                    size: 1,
+                },
             ],
         }
     }
@@ -467,7 +537,11 @@ mod tests {
             issued_at: 0,
             items: vec![
                 item(),
-                Item { tier: "plus".into(), key: "app:moviepilot".into(), ..item() },
+                Item {
+                    tier: "plus".into(),
+                    key: "app:moviepilot".into(),
+                    ..item()
+                },
             ],
         };
         assert_eq!(payload.visible_to("base").len(), 1);
@@ -500,9 +574,19 @@ mod tests {
 
     #[test]
     fn rejects_path_traversal() {
-        let bad = FileEntry { path: "../../etc/passwd".into(), sha256: "x".into(), size: 0 };
-        let err = download_file("http://127.0.0.1:1", "t", &item(), &bad, &std::path::PathBuf::from("."))
-            .unwrap_err();
+        let bad = FileEntry {
+            path: "../../etc/passwd".into(),
+            sha256: "x".into(),
+            size: 0,
+        };
+        let err = download_file(
+            "http://127.0.0.1:1",
+            "t",
+            &item(),
+            &bad,
+            &std::path::PathBuf::from("."),
+        )
+        .unwrap_err();
         assert!(err.contains("不合法"), "{err}");
     }
 
@@ -600,7 +684,11 @@ mod tests {
     fn verify_rejects_tampered_manifest() {
         use ed25519_dalek::Signer;
         let kp = crate::testutil::signer();
-        let payload = Payload { repo_version: "v1".into(), issued_at: 0, items: vec![item()] };
+        let payload = Payload {
+            repo_version: "v1".into(),
+            issued_at: 0,
+            items: vec![item()],
+        };
         let bytes = serde_json::to_vec(&payload).unwrap();
         let mut signed = SignedManifest {
             payload: B64.encode(&bytes),
@@ -614,7 +702,6 @@ mod tests {
         assert!(verify_manifest(&B64.encode(kp.verifying_key().to_bytes()), &signed).is_err());
     }
 }
-
 
 // ---------------- 套件（bundle） ----------------
 

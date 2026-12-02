@@ -27,7 +27,10 @@ fn wrong_password_gives_actionable_message() {
         || err.contains("连不上")
         || err.contains("超时");
     assert!(ok, "错误信息不够友好：{err}");
-    assert!(!err.to_ascii_lowercase().contains("permission denied"), "英文报错没翻译：{err}");
+    assert!(
+        !err.to_ascii_lowercase().contains("permission denied"),
+        "英文报错没翻译：{err}"
+    );
 }
 
 #[test]

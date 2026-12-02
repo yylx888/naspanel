@@ -116,7 +116,9 @@ pub fn render_frpc(spec: &TunnelSpec) -> Result<String, String> {
         out.push_str(&format!("localPort = {}\n", ch.local_port));
         match ch.mode.to_lowercase().as_str() {
             "tcp" => {
-                let rp = ch.remote_port.ok_or_else(|| format!("tcp 通道 {name} 缺少远端端口"))?;
+                let rp = ch
+                    .remote_port
+                    .ok_or_else(|| format!("tcp 通道 {name} 缺少远端端口"))?;
                 out.push_str(&format!("remotePort = {rp}\n"));
             }
             "http" | "https" => {
@@ -252,7 +254,10 @@ mod tests {
         let proxies = v["proxies"].as_array().unwrap();
         assert_eq!(proxies.len(), 2);
         assert_eq!(proxies[0]["type"].as_str().unwrap(), "http");
-        assert_eq!(proxies[0]["customDomains"][0].as_str().unwrap(), "jf.example.com");
+        assert_eq!(
+            proxies[0]["customDomains"][0].as_str().unwrap(),
+            "jf.example.com"
+        );
         assert_eq!(proxies[1]["remotePort"].as_integer().unwrap(), 6000);
     }
 
@@ -287,7 +292,9 @@ mod tests {
 
         let mut empty = spec();
         empty.channels.clear();
-        assert!(render_frpc(&empty).unwrap_err().contains("没有任何穿透通道"));
+        assert!(render_frpc(&empty)
+            .unwrap_err()
+            .contains("没有任何穿透通道"));
     }
 
     #[test]
@@ -295,7 +302,9 @@ mod tests {
         let cleaned = sanitize_name("我的 电视!");
         assert!(!cleaned.is_empty());
         assert!(
-            cleaned.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
+            cleaned
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
             "{cleaned}"
         );
         assert_eq!(sanitize_name(""), "tunnel");
@@ -305,7 +314,10 @@ mod tests {
     #[test]
     fn install_script_writes_config_and_runs_container() {
         let s = install_script(&spec()).unwrap();
-        assert!(s.contains("| base64 -d > '/data/docker/frpc/frpc.toml'"), "{s}");
+        assert!(
+            s.contains("| base64 -d > '/data/docker/frpc/frpc.toml'"),
+            "{s}"
+        );
         assert!(s.contains("docker run -d --name naspanel-frpc"));
         assert!(s.contains("--label naspanel.app=frpc"));
         assert!(s.contains("-v '/data/docker/frpc/frpc.toml:/etc/frp/frpc.toml:ro'"));

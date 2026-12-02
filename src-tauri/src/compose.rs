@@ -53,7 +53,11 @@ fn port_suffix(protocol: &str) -> String {
 fn valid_service_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 63
-        && name.chars().next().map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)
+        && name
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_alphanumeric())
+            .unwrap_or(false)
         && name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-')
@@ -67,7 +71,11 @@ fn has_control(s: &str) -> bool {
 
 fn valid_env_key(key: &str) -> bool {
     !key.is_empty()
-        && key.chars().next().map(|c| c.is_ascii_alphabetic() || c == '_').unwrap_or(false)
+        && key
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_alphabetic() || c == '_')
+            .unwrap_or(false)
         && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
@@ -117,7 +125,10 @@ fn render_service(out: &mut String, spec: &DeploySpec, svc: &ServiceSpec) -> Res
     out.push_str(&format!("  {}:\n", svc.name));
     out.push_str(&format!("    image: {}\n", scalar(&svc.image)));
     if !svc.container_name.is_empty() {
-        out.push_str(&format!("    container_name: {}\n", scalar(&svc.container_name)));
+        out.push_str(&format!(
+            "    container_name: {}\n",
+            scalar(&svc.container_name)
+        ));
     }
     out.push_str(&format!("    restart: {}\n", spec.restart_policy()));
 
@@ -141,7 +152,10 @@ fn render_service(out: &mut String, spec: &DeploySpec, svc: &ServiceSpec) -> Res
             } else {
                 format!(":{}", v.mode)
             };
-            out.push_str(&format!("      - \"{}:{}{}\"\n", v.source, v.target, suffix));
+            out.push_str(&format!(
+                "      - \"{}:{}{}\"\n",
+                v.source, v.target, suffix
+            ));
         }
     }
 
@@ -182,7 +196,10 @@ fn render_service(out: &mut String, spec: &DeploySpec, svc: &ServiceSpec) -> Res
             } else {
                 format!("/{}", h.path)
             };
-            format!("wget -qO- http://127.0.0.1:{}{} >/dev/null 2>&1 || exit 1", h.port, path)
+            format!(
+                "wget -qO- http://127.0.0.1:{}{} >/dev/null 2>&1 || exit 1",
+                h.port, path
+            )
         } else {
             format!("nc -z 127.0.0.1 {} >/dev/null 2>&1 || exit 1", h.port)
         };
@@ -225,7 +242,12 @@ pub fn docker_run_args(spec: &DeploySpec) -> Result<Vec<String>, String> {
 
     for p in &svc.ports {
         args.push("-p".into());
-        args.push(format!("{}:{}{}", p.host, p.container, port_suffix(&p.protocol)));
+        args.push(format!(
+            "{}:{}{}",
+            p.host,
+            p.container,
+            port_suffix(&p.protocol)
+        ));
     }
     for v in &svc.volumes {
         let suffix = if v.mode.is_empty() || v.mode == "rw" {
@@ -276,15 +298,35 @@ mod tests {
                 container_name: "naspanel-jellyfin".into(),
                 image: "jellyfin/jellyfin:10.10.3".into(),
                 ports: vec![
-                    PortMap { host: 8097, container: 8096, protocol: "http".into() },
-                    PortMap { host: 6881, container: 6881, protocol: "udp".into() },
+                    PortMap {
+                        host: 8097,
+                        container: 8096,
+                        protocol: "http".into(),
+                    },
+                    PortMap {
+                        host: 6881,
+                        container: 6881,
+                        protocol: "udp".into(),
+                    },
                 ],
                 volumes: vec![
-                    VolumeMap { source: "/data/docker/jellyfin".into(), target: "/config".into(), mode: "rw".into() },
-                    VolumeMap { source: "/data/docker/media".into(), target: "/media".into(), mode: "ro".into() },
+                    VolumeMap {
+                        source: "/data/docker/jellyfin".into(),
+                        target: "/config".into(),
+                        mode: "rw".into(),
+                    },
+                    VolumeMap {
+                        source: "/data/docker/media".into(),
+                        target: "/media".into(),
+                        mode: "ro".into(),
+                    },
                 ],
                 env,
-                health: Some(HealthSpec { path: "/health".into(), port: 8096, start_period: 90 }),
+                health: Some(HealthSpec {
+                    path: "/health".into(),
+                    port: 8096,
+                    start_period: 90,
+                }),
                 depends_on: vec![],
                 command: None,
             }],
@@ -304,14 +346,22 @@ mod tests {
                 name: "immich-server".into(),
                 container_name: "naspanel-immich-server".into(),
                 image: "ghcr.io/immich-app/immich-server:v1.119.0".into(),
-                ports: vec![PortMap { host: 2283, container: 2283, protocol: "http".into() }],
+                ports: vec![PortMap {
+                    host: 2283,
+                    container: 2283,
+                    protocol: "http".into(),
+                }],
                 volumes: vec![VolumeMap {
                     source: "/data/docker/immich/upload".into(),
                     target: "/usr/src/app/upload".into(),
                     mode: "rw".into(),
                 }],
                 env: BTreeMap::from([("DB_HOSTNAME".to_string(), "database".to_string())]),
-                health: Some(HealthSpec { path: "/api/server/ping".into(), port: 2283, start_period: 120 }),
+                health: Some(HealthSpec {
+                    path: "/api/server/ping".into(),
+                    port: 2283,
+                    start_period: 120,
+                }),
                 depends_on: vec!["database".into(), "redis".into()],
                 command: None,
             },
@@ -363,7 +413,10 @@ mod tests {
         assert!(y.contains("services:\n  immich-server:\n"));
         assert!(y.contains("  database:\n"));
         assert!(y.contains("  redis:\n"));
-        assert!(y.contains("    depends_on:\n      - database\n      - redis\n"), "{y}");
+        assert!(
+            y.contains("    depends_on:\n      - database\n      - redis\n"),
+            "{y}"
+        );
         assert!(y.contains("      naspanel.service: \"database\"\n"));
         // 只有主服务有端口和健康检查
         assert!(y.contains("      - \"2283:2283\"\n"));
@@ -378,7 +431,10 @@ mod tests {
             let services = v["services"].as_mapping().unwrap();
             assert_eq!(services.len(), spec.services.len());
             for svc in &spec.services {
-                assert_eq!(v["services"][&svc.name]["image"].as_str().unwrap(), svc.image);
+                assert_eq!(
+                    v["services"][&svc.name]["image"].as_str().unwrap(),
+                    svc.image
+                );
             }
         }
     }
@@ -420,7 +476,10 @@ mod tests {
         assert_eq!(scalar("a #b"), "\"a #b\"");
         assert_eq!(scalar("a b"), "\"a b\"");
         assert_eq!(scalar("/plain/path"), "/plain/path");
-        assert_eq!(scalar("jellyfin/jellyfin:10.10.3"), "jellyfin/jellyfin:10.10.3");
+        assert_eq!(
+            scalar("jellyfin/jellyfin:10.10.3"),
+            "jellyfin/jellyfin:10.10.3"
+        );
         assert_eq!(scalar("1000"), "\"1000\"");
     }
 }

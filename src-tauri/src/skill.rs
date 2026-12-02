@@ -89,11 +89,18 @@ pub fn valid_brand(brand: &str) -> bool {
 pub fn installed_version(skill_dir: &Path) -> Option<String> {
     let text = std::fs::read_to_string(skill_dir.join("manifest.json")).ok()?;
     let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-    v.get("version").and_then(|x| x.as_str()).map(|s| s.to_string())
+    v.get("version")
+        .and_then(|x| x.as_str())
+        .map(|s| s.to_string())
 }
 
 /// 从任意来源安装：src 是 skill 目录本身；force=true 时覆盖已有版本
-pub fn install_from_dir(src: &Path, brand: &str, dest_root: &Path, force: bool) -> Result<PathBuf, String> {
+pub fn install_from_dir(
+    src: &Path,
+    brand: &str,
+    dest_root: &Path,
+    force: bool,
+) -> Result<PathBuf, String> {
     if !brand
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
@@ -128,7 +135,8 @@ pub fn install_from_dir(src: &Path, brand: &str, dest_root: &Path, force: bool) 
 
 fn copy_dir(src: &Path, dest: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dest).map_err(|e| format!("创建目录失败：{e}"))?;
-    for entry in std::fs::read_dir(src).map_err(|e| format!("读取 {} 失败：{e}", src.display()))? {
+    for entry in std::fs::read_dir(src).map_err(|e| format!("读取 {} 失败：{e}", src.display()))?
+    {
         let entry = entry.map_err(|e| e.to_string())?;
         let from = entry.path();
         let to = dest.join(entry.file_name());
@@ -147,7 +155,11 @@ fn copy_dir(src: &Path, dest: &Path) -> Result<(), String> {
 }
 
 /// 跑一条 skill CLI 命令（超时可设），返回 (退出码, stdout+stderr)
-pub fn run_cli(skill_dir: &Path, args: &[String], timeout: Duration) -> Result<(i32, String), String> {
+pub fn run_cli(
+    skill_dir: &Path,
+    args: &[String],
+    timeout: Duration,
+) -> Result<(i32, String), String> {
     let entry = entry_script(skill_dir)?;
     let mut cmd = build_command(&entry);
     cmd.args(args)
@@ -156,7 +168,9 @@ pub fn run_cli(skill_dir: &Path, args: &[String], timeout: Duration) -> Result<(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let mut child = cmd.spawn().map_err(|e| format!("启动 {} 失败：{e}", entry.display()))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("启动 {} 失败：{e}", entry.display()))?;
     let start = Instant::now();
     loop {
         match child.try_wait() {
@@ -215,12 +229,20 @@ pub fn login_begin(
 
     if brand == "zspace" {
         let mut cmd = build_command(&entry);
-        cmd.args(["--profile", profile, "login", "--no-open", "--auth-code-stdin"])
-            .current_dir(skill_dir)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        let mut child = cmd.spawn().map_err(|e| format!("启动 {} 失败：{e}", entry.display()))?;
+        cmd.args([
+            "--profile",
+            profile,
+            "login",
+            "--no-open",
+            "--auth-code-stdin",
+        ])
+        .current_dir(skill_dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("启动 {} 失败：{e}", entry.display()))?;
         let stdin = child.stdin.take().ok_or("无法获取 CLI 的 stdin")?;
         let buf = Arc::new(Mutex::new(String::new()));
 
@@ -284,10 +306,7 @@ pub fn login_begin(
     let (code, output) = run_cli(skill_dir, &args, Duration::from_secs(90))?;
     let url = extract_url(&output);
     if url.is_empty() {
-        return Err(format!(
-            "没拿到授权链接（退出码 {code}）：\n{}",
-            output
-        ));
+        return Err(format!("没拿到授权链接（退出码 {code}）：\n{}", output));
     }
     Ok(url)
 }
@@ -302,10 +321,7 @@ pub fn login_finish(
     code: &str,
 ) -> Result<(i32, String), String> {
     if brand == "zspace" {
-        let session = sessions()
-            .lock()
-            .map_err(|_| "会话表锁失败")?
-            .remove(brand);
+        let session = sessions().lock().map_err(|_| "会话表锁失败")?.remove(brand);
         let Some(mut s) = session else {
             return Err("授权会话已失效，请重新点「打开授权页」".into());
         };
@@ -331,7 +347,11 @@ pub fn login_finish(
                 Err(e) => return Err(format!("等待 CLI 退出失败：{e}")),
             }
         }
-        let exit = s.child.wait().map(|st| st.code().unwrap_or(-1)).unwrap_or(-1);
+        let exit = s
+            .child
+            .wait()
+            .map(|st| st.code().unwrap_or(-1))
+            .unwrap_or(-1);
         std::thread::sleep(Duration::from_millis(120));
         let log = s.buf.lock().map(|g| g.clone()).unwrap_or_default();
         return Ok((exit, log));
@@ -363,11 +383,15 @@ pub fn seed_runtime(skill_dir: &Path, cache_root: &Path) -> Result<Option<PathBu
     if !manifest_path.exists() {
         return Ok(None);
     }
-    let raw = std::fs::read_to_string(&manifest_path).map_err(|e| format!("读 runtime-manifest 失败：{e}"))?;
+    let raw = std::fs::read_to_string(&manifest_path)
+        .map_err(|e| format!("读 runtime-manifest 失败：{e}"))?;
     let manifest: serde_json::Value =
         serde_json::from_str(&raw).map_err(|e| format!("解析 runtime-manifest 失败：{e}"))?;
 
-    let version = manifest.get("version").and_then(|v| v.as_str()).unwrap_or("");
+    let version = manifest
+        .get("version")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     let product = manifest
         .get("product")
         .and_then(|v| v.as_str())
@@ -423,7 +447,9 @@ pub fn seed_runtime(skill_dir: &Path, cache_root: &Path) -> Result<Option<PathBu
     let gz = std::fs::read(&archive).map_err(|e| format!("读资产失败：{e}"))?;
     let got = format!("{:x}", Sha256::digest(&gz));
     if got != want_sha {
-        return Err(format!("随包 CLI 资产校验失败（期望 {want_sha}，实际 {got}）"));
+        return Err(format!(
+            "随包 CLI 资产校验失败（期望 {want_sha}，实际 {got}）"
+        ));
     }
 
     let mut decoder = flate2::read::GzDecoder::new(&gz[..]);
@@ -433,7 +459,9 @@ pub fn seed_runtime(skill_dir: &Path, cache_root: &Path) -> Result<Option<PathBu
         .map_err(|e| format!("解压 CLI 失败：{e}"))?;
     let bin_got = format!("{:x}", Sha256::digest(&binary));
     if bin_got != bin_sha {
-        return Err(format!("CLI 二进制校验失败（期望 {bin_sha}，实际 {bin_got}）"));
+        return Err(format!(
+            "CLI 二进制校验失败（期望 {bin_sha}，实际 {bin_got}）"
+        ));
     }
 
     if !bin_name.is_empty() && !safe_seg(bin_name) {
@@ -455,7 +483,9 @@ pub fn seed_runtime(skill_dir: &Path, cache_root: &Path) -> Result<Option<PathBu
         .canonicalize()
         .unwrap_or_else(|_| cache_root.to_path_buf());
     if let Some(parent) = dir.parent() {
-        let p = parent.canonicalize().unwrap_or_else(|_| parent.to_path_buf());
+        let p = parent
+            .canonicalize()
+            .unwrap_or_else(|_| parent.to_path_buf());
         if !p.starts_with(&root_c) {
             return Err("CLI 缓存路径越界，已拒绝".into());
         }
@@ -474,7 +504,8 @@ pub fn seed_runtime(skill_dir: &Path, cache_root: &Path) -> Result<Option<PathBu
 }
 
 #[cfg(test)]
-mod tests {    use super::*;
+mod tests {
+    use super::*;
 
     #[test]
     fn copies_skill_tree_once() {
@@ -498,7 +529,13 @@ mod tests {    use super::*;
         let base = std::env::temp_dir().join("naspanel-skill-test2");
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("res/skills")).unwrap();
-        let err = install_from_dir(&base.join("res/skills/nope"), "nope", &base.join("dest"), false).unwrap_err();
+        let err = install_from_dir(
+            &base.join("res/skills/nope"),
+            "nope",
+            &base.join("dest"),
+            false,
+        )
+        .unwrap_err();
         assert!(!err.is_empty(), "{err}");
     }
 
@@ -534,7 +571,9 @@ mod tests {    use super::*;
         std::fs::write(skill_dir.join("runtime-manifest.json"), manifest).unwrap();
 
         let cache = base.join("cache");
-        let out = seed_runtime(&skill_dir, &cache).unwrap().expect("应当预置成功");
+        let out = seed_runtime(&skill_dir, &cache)
+            .unwrap()
+            .expect("应当预置成功");
         assert!(out.exists());
         assert_eq!(std::fs::read(&out).unwrap(), binary);
         // 再跑一次走「已存在且校验通过」分支
@@ -552,7 +591,9 @@ mod tests {    use super::*;
             r#"{"product":"demo","version":"1.0.0","assets":{}}"#,
         )
         .unwrap();
-        assert!(seed_runtime(&skill_dir, &base.join("cache")).unwrap().is_none());
+        assert!(seed_runtime(&skill_dir, &base.join("cache"))
+            .unwrap()
+            .is_none());
     }
 }
 

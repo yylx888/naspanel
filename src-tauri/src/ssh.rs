@@ -178,26 +178,24 @@ impl SshClient {
         loop {
             match child.try_wait() {
                 Ok(Some(_)) => break,
-                Ok(None) => {
-                    match rx.recv_timeout(Duration::from_millis(300)) {
-                        Ok(line) => {
-                            last_activity = Instant::now();
-                            transcript.push_str(&line);
-                            transcript.push('\n');
-                            on_line(&line);
-                        }
-                        Err(mpsc::RecvTimeoutError::Timeout) => {
-                            if last_activity.elapsed() > idle {
-                                let _ = child.kill();
-                                return Err(format!(
-                                    "命令超过 {} 秒没有输出，已中断（可能是网络卡住）",
-                                    idle.as_secs()
-                                ));
-                            }
-                        }
-                        Err(mpsc::RecvTimeoutError::Disconnected) => {}
+                Ok(None) => match rx.recv_timeout(Duration::from_millis(300)) {
+                    Ok(line) => {
+                        last_activity = Instant::now();
+                        transcript.push_str(&line);
+                        transcript.push('\n');
+                        on_line(&line);
                     }
-                }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {
+                        if last_activity.elapsed() > idle {
+                            let _ = child.kill();
+                            return Err(format!(
+                                "命令超过 {} 秒没有输出，已中断（可能是网络卡住）",
+                                idle.as_secs()
+                            ));
+                        }
+                    }
+                    Err(mpsc::RecvTimeoutError::Disconnected) => {}
+                },
                 Err(e) => return Err(format!("等待 SSH 进程失败：{e}")),
             }
         }
@@ -208,7 +206,9 @@ impl SshClient {
             on_line(&line);
         }
 
-        let status = child.wait().map_err(|e| format!("等待 SSH 进程失败：{e}"))?;
+        let status = child
+            .wait()
+            .map_err(|e| format!("等待 SSH 进程失败：{e}"))?;
         let code = status.code().unwrap_or(-1);
         if code == 255 {
             return Err(friendly_error(&transcript, &self.conn));
@@ -217,7 +217,12 @@ impl SshClient {
     }
 
     /// 带 sudo 的流式执行
-    pub fn sudo_stream<F>(&self, remote_cmd: &str, on_line: F, idle: Duration) -> Result<(i32, String), String>
+    pub fn sudo_stream<F>(
+        &self,
+        remote_cmd: &str,
+        on_line: F,
+        idle: Duration,
+    ) -> Result<(i32, String), String>
     where
         F: FnMut(&str),
     {
@@ -244,10 +249,7 @@ impl SshClient {
             "StrictHostKeyChecking=accept-new",
             "-o",
             &known_opt,
-            &format!(
-                "{}@{}:{}",
-                self.conn.user, self.conn.ip, remote_path
-            ),
+            &format!("{}@{}:{}", self.conn.user, self.conn.ip, remote_path),
             local_path,
         ])
         .env("SSH_ASKPASS", &askpass)
@@ -383,13 +385,17 @@ fn friendly_error(stderr: &str, conn: &NasConn) -> String {
     let s = stderr.to_ascii_lowercase();
     let target = format!("{}:{}", conn.ip, conn.ssh_port);
     if is_auth_error(stderr) {
-        format!("账号或密码不对（{target}）。确认用户名是 NAS 登录账号，密码和登录 NAS 用的是同一个。")
+        format!(
+            "账号或密码不对（{target}）。确认用户名是 NAS 登录账号，密码和登录 NAS 用的是同一个。"
+        )
     } else if s.contains("connection refused") {
         format!("{target} 拒绝连接。NAS 可能没开 SSH，或端口填错了（极空间默认 10000）。")
     } else if s.contains("timed out") || s.contains("no route") {
         format!("连不上 {target}。确认电脑和 NAS 在同一局域网，地址没打错。")
     } else if s.contains("host key verification failed") {
-        format!("SSH 主机指纹校验失败（{target}）。删掉本程序目录下 webview-data/known_hosts 再试。")
+        format!(
+            "SSH 主机指纹校验失败（{target}）。删掉本程序目录下 webview-data/known_hosts 再试。"
+        )
     } else if s.contains("could not resolve") {
         format!("解析不了地址 {}。检查 IP 是否写错。", conn.ip)
     } else {
@@ -459,7 +465,12 @@ pub struct PortReport {
 impl PortReport {
     /// 认为「已被占用」的端口：两边取并集
     pub fn taken(&self) -> Vec<u16> {
-        let mut v: Vec<u16> = self.listening.iter().chain(self.docker_ports.iter()).copied().collect();
+        let mut v: Vec<u16> = self
+            .listening
+            .iter()
+            .chain(self.docker_ports.iter())
+            .copied()
+            .collect();
         v.sort_unstable();
         v.dedup();
         v

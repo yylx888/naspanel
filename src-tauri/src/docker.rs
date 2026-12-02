@@ -72,9 +72,7 @@ pub fn ps_command() -> String {
 fn write_file_script(path: &str, content: &str) -> String {
     let b64 = base64_encode(content.as_bytes());
     let p = shq(path);
-    format!(
-        "mkdir -p \"$(dirname '{p}')\"\nprintf '%s' '{b64}' | base64 -d > '{p}'\n"
-    )
+    format!("mkdir -p \"$(dirname '{p}')\"\nprintf '%s' '{b64}' | base64 -d > '{p}'\n")
 }
 
 /// 给其它模块用（frp 写配置文件复用）
@@ -91,9 +89,11 @@ pub fn shq(s: &str) -> String {
 pub fn valid_ident(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 63
-        && s.chars().next().map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)
-        && s
-            .chars()
+        && s.chars()
+            .next()
+            .map(|c| c.is_ascii_alphanumeric())
+            .unwrap_or(false)
+        && s.chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-')
 }
 
@@ -101,12 +101,24 @@ fn base64_encode(input: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in input.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
         out.push(TABLE[(n >> 18) as usize & 63] as char);
         out.push(TABLE[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { TABLE[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { TABLE[n as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            TABLE[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -177,8 +189,14 @@ pub fn up_script(spec: &DeploySpec) -> Result<String, String> {
                 .map(|a| format!("'{}'", a.replace('\'', "'\\''")))
                 .collect::<Vec<_>>()
                 .join(" ");
-            let cname = spec.primary().map(|s| s.container_name.clone()).unwrap_or_default();
-            script.push_str(&format!("docker rm -f '{}' >/dev/null 2>&1 || true\n", shq(&cname)));
+            let cname = spec
+                .primary()
+                .map(|s| s.container_name.clone())
+                .unwrap_or_default();
+            script.push_str(&format!(
+                "docker rm -f '{}' >/dev/null 2>&1 || true\n",
+                shq(&cname)
+            ));
             script.push_str(&format!("docker run {joined}\n"));
         }
         "v1" => {
@@ -202,7 +220,10 @@ pub fn up_script(spec: &DeploySpec) -> Result<String, String> {
             ));
         }
     }
-    let primary = spec.primary().map(|s| s.container_name.clone()).unwrap_or_default();
+    let primary = spec
+        .primary()
+        .map(|s| s.container_name.clone())
+        .unwrap_or_default();
     script.push_str(&wait_healthy(&primary));
     Ok(script)
 }
@@ -240,7 +261,10 @@ pub fn remove_script(spec: &DeploySpec, keep_data: bool) -> Result<String, Strin
     ));
     for svc in &spec.services {
         if !svc.container_name.is_empty() {
-            s.push_str(&format!("docker rm -f '{}' >/dev/null 2>&1\n", shq(&svc.container_name)));
+            s.push_str(&format!(
+                "docker rm -f '{}' >/dev/null 2>&1\n",
+                shq(&svc.container_name)
+            ));
         }
     }
     if !keep_data {
@@ -258,7 +282,10 @@ pub fn remove_script(spec: &DeploySpec, keep_data: bool) -> Result<String, Strin
 
 /// 更新：拉全部镜像 → 重建 → 健康检查；失败用主服务旧镜像回滚
 pub fn update_script(spec: &DeploySpec) -> Result<String, String> {
-    let primary = spec.primary().map(|s| s.container_name.clone()).unwrap_or_default();
+    let primary = spec
+        .primary()
+        .map(|s| s.container_name.clone())
+        .unwrap_or_default();
     let primary_image = spec.primary().map(|s| s.image.clone()).unwrap_or_default();
     if !valid_ident(&primary) || !valid_ident(&spec.project) {
         return Err("主容器名或项目名不合法".into());
@@ -297,7 +324,10 @@ pub fn image_present_script(images: &[String]) -> Result<String, String> {
         if img.trim().is_empty() || img.contains('\n') || img.contains('\'') {
             return Err(format!("镜像名不合法：{img}"));
         }
-        s.push_str(&format!("docker image inspect '{}' >/dev/null 2>&1 || exit 1\n", shq(img)));
+        s.push_str(&format!(
+            "docker image inspect '{}' >/dev/null 2>&1 || exit 1\n",
+            shq(img)
+        ));
     }
     Ok(s)
 }
@@ -306,7 +336,11 @@ pub fn logs_command(container: &str, tail: u32) -> Result<String, String> {
     if !valid_ident(container) {
         return Err(format!("容器名不合法：{container}"));
     }
-    Ok(format!("docker logs --tail {} '{}' 2>&1", tail, shq(container)))
+    Ok(format!(
+        "docker logs --tail {} '{}' 2>&1",
+        tail,
+        shq(container)
+    ))
 }
 
 #[cfg(test)]
@@ -333,14 +367,22 @@ mod tests {
         let mut env = BTreeMap::new();
         env.insert("TZ".into(), "Asia/Shanghai".into());
         let mut s = svc("jellyfin", "jellyfin/jellyfin:10.10.3");
-        s.ports = vec![PortMap { host: 8096, container: 8096, protocol: "http".into() }];
+        s.ports = vec![PortMap {
+            host: 8096,
+            container: 8096,
+            protocol: "http".into(),
+        }];
         s.volumes = vec![VolumeMap {
             source: "/data/docker/jellyfin".into(),
             target: "/config".into(),
             mode: "rw".into(),
         }];
         s.env = env;
-        s.health = Some(HealthSpec { path: "/".into(), port: 8096, start_period: 60 });
+        s.health = Some(HealthSpec {
+            path: "/".into(),
+            port: 8096,
+            start_period: 60,
+        });
         DeploySpec {
             app_key: "jellyfin".into(),
             name: "Jellyfin".into(),
@@ -361,9 +403,17 @@ mod tests {
         s.project = "naspanel-immich".into();
         s.data_dir = "/data/docker/immich".into();
         let mut server = svc("immich-server", "ghcr.io/immich-app/immich-server:v1.119.0");
-        server.ports = vec![PortMap { host: 2283, container: 2283, protocol: "http".into() }];
+        server.ports = vec![PortMap {
+            host: 2283,
+            container: 2283,
+            protocol: "http".into(),
+        }];
         server.depends_on = vec!["database".into(), "redis".into()];
-        server.health = Some(HealthSpec { path: "/api/server/ping".into(), port: 2283, start_period: 120 });
+        server.health = Some(HealthSpec {
+            path: "/api/server/ping".into(),
+            port: 2283,
+            start_period: 120,
+        });
         s.services = vec![
             server,
             svc("database", "docker.io/tensorchord/pgvecto-rs:pg14-v0.2.0"),
@@ -391,18 +441,36 @@ mod tests {
     #[test]
     fn install_script_writes_compose_and_waits_primary() {
         let s = install_script(&multi()).unwrap();
-        assert!(s.contains("| base64 -d > '/data/docker/immich/compose.yaml'"), "{s}");
-        assert!(s.contains("docker compose -p 'naspanel-immich' up -d"), "{s}");
-        assert!(s.contains("NAME='naspanel-immich-server'"), "应等主服务：{s}");
+        assert!(
+            s.contains("| base64 -d > '/data/docker/immich/compose.yaml'"),
+            "{s}"
+        );
+        assert!(
+            s.contains("docker compose -p 'naspanel-immich' up -d"),
+            "{s}"
+        );
+        assert!(
+            s.contains("NAME='naspanel-immich-server'"),
+            "应等主服务：{s}"
+        );
     }
 
     #[test]
     fn pull_command_covers_every_image_once() {
         let cmd = pull_command(&multi()).unwrap();
-        assert!(cmd.contains("docker pull 'ghcr.io/immich-app/immich-server:v1.119.0'"), "{cmd}");
+        assert!(
+            cmd.contains("docker pull 'ghcr.io/immich-app/immich-server:v1.119.0'"),
+            "{cmd}"
+        );
         assert!(cmd.contains("printf '==> 拉取 %s\\n'"), "{cmd}");
-        assert!(cmd.contains("docker pull 'docker.io/tensorchord/pgvecto-rs:pg14-v0.2.0'"), "{cmd}");
-        assert!(cmd.contains("docker pull 'docker.io/redis:6.2-alpine'"), "{cmd}");
+        assert!(
+            cmd.contains("docker pull 'docker.io/tensorchord/pgvecto-rs:pg14-v0.2.0'"),
+            "{cmd}"
+        );
+        assert!(
+            cmd.contains("docker pull 'docker.io/redis:6.2-alpine'"),
+            "{cmd}"
+        );
         assert_eq!(cmd.matches("docker pull").count(), 3);
     }
 
@@ -438,7 +506,10 @@ mod tests {
         let s = update_script(&multi()).unwrap();
         assert_eq!(s.matches("docker pull").count(), 3);
         assert!(s.contains("--force-recreate"));
-        assert!(s.contains("docker tag \"$OLD\" 'ghcr.io/immich-app/immich-server:v1.119.0'"), "{s}");
+        assert!(
+            s.contains("docker tag \"$OLD\" 'ghcr.io/immich-app/immich-server:v1.119.0'"),
+            "{s}"
+        );
         assert!(s.contains("已回滚到旧镜像"));
     }
 

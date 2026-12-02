@@ -33,8 +33,12 @@ pub struct BackupEntry {
 fn valid_ident(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 63
-        && s.chars().next().map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)
-        && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-')
+        && s.chars()
+            .next()
+            .map(|c| c.is_ascii_alphanumeric())
+            .unwrap_or(false)
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-')
 }
 
 fn sq(s: &str) -> String {
@@ -96,12 +100,22 @@ pub fn parse_list(raw: &str, backup_dir: &str) -> Vec<BackupEntry> {
 /// 恢复：停容器 → 解包 → 重新拉起
 pub fn restore_script(spec: &BackupSpec, backup_file: &str) -> String {
     let mut s = String::from("set -e\n");
-    s.push_str(&format!("[ -f '{}' ] || {{ echo '备份文件不存在'; exit 4; }}\n", sq(backup_file)));
+    s.push_str(&format!(
+        "[ -f '{}' ] || {{ echo '备份文件不存在'; exit 4; }}\n",
+        sq(backup_file)
+    ));
     if !spec.container.is_empty() {
-        s.push_str(&format!("docker stop '{}' >/dev/null 2>&1 || true\n", sq(&spec.container)));
+        s.push_str(&format!(
+            "docker stop '{}' >/dev/null 2>&1 || true\n",
+            sq(&spec.container)
+        ));
     }
     s.push_str(&format!("mkdir -p '{}'\n", sq(&spec.data_dir)));
-    s.push_str(&format!("tar -xzf '{}' -C '{}'\n", sq(backup_file), sq(&spec.data_dir)));
+    s.push_str(&format!(
+        "tar -xzf '{}' -C '{}'\n",
+        sq(backup_file),
+        sq(&spec.data_dir)
+    ));
     s.push_str(&format!("echo '已恢复到 {}'\n", sq(&spec.data_dir)));
 
     match spec.project.as_deref().filter(|p| !p.is_empty()) {
@@ -117,7 +131,10 @@ pub fn restore_script(spec: &BackupSpec, backup_file: &str) -> String {
         }
         None => {
             if !spec.container.is_empty() {
-                s.push_str(&format!("docker start '{}' >/dev/null 2>&1 || true\n", sq(&spec.container)));
+                s.push_str(&format!(
+                    "docker start '{}' >/dev/null 2>&1 || true\n",
+                    sq(&spec.container)
+                ));
             }
         }
     }
@@ -157,7 +174,10 @@ mod tests {
         assert!(s.contains("tar -czf \"$FILE\" -C '/data/docker/jellyfin' ."));
         assert!(s.contains("sha256sum \"$FILE\""));
         assert!(s.contains("mkdir -p '/data/docker/backups'"));
-        assert!(s.contains(r#"printf '{"file":"%s","size":%s,"sha256":"%s"}\n'"#), "{s}");
+        assert!(
+            s.contains(r#"printf '{"file":"%s","size":%s,"sha256":"%s"}\n'"#),
+            "{s}"
+        );
     }
 
     #[test]
@@ -179,7 +199,9 @@ mod tests {
     #[test]
     fn restore_stops_extracts_and_restarts() {
         let s = restore_script(&spec(), "/bk/jellyfin-1.tar.gz");
-        let stop = s.find("docker stop 'naspanel-jellyfin'").expect("要先停容器");
+        let stop = s
+            .find("docker stop 'naspanel-jellyfin'")
+            .expect("要先停容器");
         let extract = s.find("tar -xzf").expect("要解包");
         assert!(stop < extract, "顺序必须是先停再解包：{s}");
         assert!(s.contains("docker compose -p 'naspanel-jellyfin' up -d"));

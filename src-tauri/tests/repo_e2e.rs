@@ -91,7 +91,11 @@ fn activate_then_sync_incrementally() {
         .unwrap_or("")
         .trim()
         .to_string();
-    assert!(code.starts_with("NP-PLUS-"), "发码失败：{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        code.starts_with("NP-PLUS-"),
+        "发码失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     // 2) 起服务
     let port = 18879;
@@ -107,8 +111,8 @@ fn activate_then_sync_incrementally() {
     let _guard = ServerGuard { child };
 
     let base_url = format!("http://127.0.0.1:{port}");
-    let public_key = wait_health(&format!("{base_url}/healthz"), Duration::from_secs(20))
-        .expect("服务没起来");
+    let public_key =
+        wait_health(&format!("{base_url}/healthz"), Duration::from_secs(20)).expect("服务没起来");
 
     // 3) 激活（不经过 SSH：直接给机器码）
     let info = license_client::activate(&base_url, &code, "E2E-MACHINE-01", &public_key)
@@ -119,8 +123,16 @@ fn activate_then_sync_incrementally() {
     // 4) 同步：首次应下载 jellyfin + moviepilot 的文件
     let first = repo_client::sync(&base_url, &info.token, &public_key, &info.tier, &cache_dir)
         .expect("首次同步失败");
-    assert!(first.total >= 2, "plus 至少能看到 2 个模板，实际 {}", first.total);
-    assert!(first.downloaded_files >= 4, "应下载多个文件，实际 {}", first.downloaded_files);
+    assert!(
+        first.total >= 2,
+        "plus 至少能看到 2 个模板，实际 {}",
+        first.total
+    );
+    assert!(
+        first.downloaded_files >= 4,
+        "应下载多个文件，实际 {}",
+        first.downloaded_files
+    );
     assert!(
         first.changed.iter().any(|k| k.starts_with("skill:")),
         "skill 也应参与同步：{:?}",
@@ -171,7 +183,11 @@ fn activate_then_sync_incrementally() {
     let second = repo_client::sync(&base_url, &info.token, &public_key, &info.tier, &cache_dir)
         .expect("二次同步失败");
     assert_eq!(second.downloaded_files, 0, "增量同步不该重复下载");
-    assert!(second.changed.is_empty(), "增量同步不该有变更：{:?}", second.changed);
+    assert!(
+        second.changed.is_empty(),
+        "增量同步不该有变更：{:?}",
+        second.changed
+    );
 
     // 5.1) 自动更新判断：同步过之后本地版本应等于服务器版本
     let remote = repo_client::remote_version(&base_url, &info.token).expect("查版本失败");
@@ -182,10 +198,15 @@ fn activate_then_sync_incrementally() {
     // 5.2) 本地版本落后时，需要重新同步
     let stale = base.join("stale-cache");
     std::fs::create_dir_all(&stale).unwrap();
-    assert_ne!(repo_client::local_version(&stale), remote, "空缓存应判定为需要同步");
+    assert_ne!(
+        repo_client::local_version(&stale),
+        remote,
+        "空缓存应判定为需要同步"
+    );
 
     // 6) 换台机器二次激活应被拒
-    let err = license_client::activate(&base_url, &code, "E2E-MACHINE-02", &public_key).unwrap_err();
+    let err =
+        license_client::activate(&base_url, &code, "E2E-MACHINE-02", &public_key).unwrap_err();
     assert!(err.contains("已绑定其它 NAS"), "{err}");
 
     let _ = std::fs::remove_dir_all(&base);
@@ -222,7 +243,12 @@ fn skill_update_propagates_to_client() {
         .env("NASPANEL_DATA", &data_dir)
         .output()
         .expect("issue-code 失败");
-    let code = String::from_utf8_lossy(&out.stdout).lines().next().unwrap_or("").trim().to_string();
+    let code = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string();
     assert!(code.starts_with("NP-PLUS-"));
 
     let port = 18881;
@@ -238,24 +264,28 @@ fn skill_update_propagates_to_client() {
     let _guard = ServerGuard { child };
 
     let base_url = format!("http://127.0.0.1:{port}");
-    let pk = wait_health(&format!("{base_url}/healthz"), Duration::from_secs(20)).expect("服务没起来");
+    let pk =
+        wait_health(&format!("{base_url}/healthz"), Duration::from_secs(20)).expect("服务没起来");
     let info = license_client::activate(&base_url, &code, "SKILL-M-1", &pk).expect("激活失败");
 
     let version_of = |dir: &std::path::Path| -> String {
-        let text = std::fs::read_to_string(dir.join("skills/fnos/manifest.json")).unwrap_or_default();
+        let text =
+            std::fs::read_to_string(dir.join("skills/fnos/manifest.json")).unwrap_or_default();
         let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
         v["version"].as_str().unwrap_or("").to_string()
     };
 
     // 第一次同步：拿到旧版本
-    let first = repo_client::sync(&base_url, &info.token, &pk, &info.tier, &cache_dir).expect("首次同步失败");
+    let first = repo_client::sync(&base_url, &info.token, &pk, &info.tier, &cache_dir)
+        .expect("首次同步失败");
     let old = version_of(&cache_dir.join("files"));
     assert_eq!(old, "0.5.1", "客户端应拿到仓库里的版本");
 
     // 服务端「官方发了新版」：改版本号 + 改内容
     let skill_dir = repo.join("skills/fnos");
     let mut manifest: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(skill_dir.join("manifest.json")).unwrap()).unwrap();
+        serde_json::from_str(&std::fs::read_to_string(skill_dir.join("manifest.json")).unwrap())
+            .unwrap();
     manifest["version"] = serde_json::json!("0.5.2");
     std::fs::write(
         skill_dir.join("manifest.json"),
@@ -272,7 +302,8 @@ fn skill_update_propagates_to_client() {
     .unwrap();
 
     // 第二次同步：必须拉到新版本
-    let second = repo_client::sync(&base_url, &info.token, &pk, &info.tier, &cache_dir).expect("二次同步失败");
+    let second = repo_client::sync(&base_url, &info.token, &pk, &info.tier, &cache_dir)
+        .expect("二次同步失败");
     assert!(second.downloaded_files > 0, "skill 更新后应重新下载文件");
     assert!(
         second.changed.iter().any(|k| k == "skill:fnos"),

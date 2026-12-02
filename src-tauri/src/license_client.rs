@@ -53,7 +53,10 @@ pub fn machine_code_from_raw(raw: &str) -> String {
     format!("{}-{}", &hex[0..4], &hex[4..8])
 }
 
-pub fn parse_and_verify(public_b64: &str, signed: &SignedLicense) -> Result<LicensePayload, String> {
+pub fn parse_and_verify(
+    public_b64: &str,
+    signed: &SignedLicense,
+) -> Result<LicensePayload, String> {
     let bytes = B64
         .decode(signed.payload.trim())
         .map_err(|e| format!("license 解码失败：{e}"))?;
@@ -127,7 +130,11 @@ fn post_json(url: &str, body: &serde_json::Value) -> Result<serde_json::Value, S
             let detail = r.into_string().unwrap_or_default();
             let msg = serde_json::from_str::<serde_json::Value>(&detail)
                 .ok()
-                .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(|s| s.to_string()))
+                .and_then(|v| {
+                    v.get("error")
+                        .and_then(|e| e.as_str())
+                        .map(|s| s.to_string())
+                })
                 .unwrap_or(detail);
             return Err(format!("服务端拒绝（HTTP {code}）：{msg}"));
         }
@@ -141,7 +148,10 @@ fn post_json(url: &str, body: &serde_json::Value) -> Result<serde_json::Value, S
 
 fn take_license(resp: &serde_json::Value) -> Result<SignedLicense, String> {
     if resp.get("ok").and_then(|v| v.as_bool()) == Some(false) {
-        let msg = resp.get("error").and_then(|v| v.as_str()).unwrap_or("未知错误");
+        let msg = resp
+            .get("error")
+            .and_then(|v| v.as_str())
+            .unwrap_or("未知错误");
         return Err(msg.to_string());
     }
     let lic = resp.get("license").ok_or("响应里没有 license")?;
@@ -190,13 +200,19 @@ mod tests {
     use super::*;
     use ed25519_dalek::Signer;
 
-    fn sign(public_and_signing: &ed25519_dalek::SigningKey, p: &LicensePayload) -> (String, SignedLicense) {
+    fn sign(
+        public_and_signing: &ed25519_dalek::SigningKey,
+        p: &LicensePayload,
+    ) -> (String, SignedLicense) {
         let bytes = serde_json::to_vec(p).unwrap();
         let signed = SignedLicense {
             payload: B64.encode(&bytes),
             signature: B64.encode(public_and_signing.sign(&bytes).to_bytes()),
         };
-        (B64.encode(public_and_signing.verifying_key().to_bytes()), signed)
+        (
+            B64.encode(public_and_signing.verifying_key().to_bytes()),
+            signed,
+        )
     }
 
     fn payload() -> LicensePayload {

@@ -113,7 +113,9 @@ impl DeploySpec {
     pub fn primary(&self) -> Option<&ServiceSpec> {
         self.services
             .iter()
-            .find(|s| !self.primary_container.is_empty() && s.container_name == self.primary_container)
+            .find(|s| {
+                !self.primary_container.is_empty() && s.container_name == self.primary_container
+            })
             .or_else(|| self.services.first())
     }
 
