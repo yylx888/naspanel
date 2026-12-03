@@ -160,6 +160,11 @@ pub fn prepare_script(spec: &DeploySpec) -> Result<String, String> {
         script.push_str(&format!("mkdir -p '{}'\n", shq(d)));
     }
     script.push_str(&format!("mkdir -p '{}'\n", shq(&spec.data_dir)));
+    // 非 root 运行的应用（如 2fauth 的 www-data）需要写权限；root 容器不受影响
+    script.push_str(&format!(
+        "chown -R 1000:1000 '{}' 2>/dev/null || true\n",
+        shq(&spec.data_dir)
+    ));
     script.push_str(&write_file_script(&compose_path, &compose::render(spec)?));
     Ok(script)
 }

@@ -479,7 +479,13 @@ export async function repoSync(baseUrl?: string): Promise<RepoSyncReport> {
 
 export interface RepoAppPort { name: string; container: number; host: number; protocol: string; path: string }
 export interface RepoAppVolume { key: string; container: string; mode: string; shared: string }
-export interface RepoAppEnv { key: string; label: string; default: string; secret: boolean }
+export interface RepoAppEnv {
+  key: string
+  label: string
+  default: string
+  secret: boolean
+  generate?: string
+}
 export interface RepoAppHealth { path: string; port: number; startPeriod: number }
 export interface BundleAppRef {
   appKey: string

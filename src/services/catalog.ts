@@ -59,6 +59,7 @@ export function repoAppToDef(a: RepoApp, iconBase = ''): AppDef {
       label: e.label || e.key,
       value: e.default,
       secret: e.secret,
+      generate: e.generate || undefined,
     })),
     requirements: { memMb: 512, diskGb: 1 },
     iconText: (a.name || a.key).slice(0, 1),

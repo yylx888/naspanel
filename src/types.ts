@@ -15,6 +15,8 @@ export interface EnvDef {
   label: string
   value: string
   secret?: boolean
+  /** 需要客户端生成的值，目前支持 base64-32 */
+  generate?: string
 }
 
 /** 模板定义：来自云端仓库，客户端只读 */

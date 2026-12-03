@@ -40,6 +40,16 @@ const installedInstance = computed(() =>
   props.app ? store.instances.find((i) => i.appKey === props.app?.key) : undefined,
 )
 
+/** 生成安装期密钥：base64-32（32 字节随机） */
+function genSecret(kind: string): string {
+  if (kind !== 'base64-32') return ''
+  const buf = new Uint8Array(32)
+  crypto.getRandomValues(buf)
+  let bin = ''
+  for (const b of buf) bin += String.fromCharCode(b)
+  return 'base64:' + btoa(bin)
+}
+
 function nextFreePort(from: number): number {
   let p = from
   while (usedPorts.value.includes(p)) p += 1
@@ -73,7 +83,9 @@ watch(
     const free = nextFreePort(wanted)
     form.hostPort = free
     portNotice.value = free !== wanted ? `${wanted} 已被占用，已自动改为 ${free}（可手动修改）` : ''
-    form.env = Object.fromEntries(app.env.map((e) => [e.key, e.value]))
+    form.env = Object.fromEntries(
+      app.env.map((e) => [e.key, !e.value && e.generate ? genSecret(e.generate) : e.value]),
+    )
     checked.value = false
     void runProbe().then(() => refreshPorts())
   },

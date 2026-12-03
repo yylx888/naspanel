@@ -340,6 +340,9 @@ pub struct RepoEnv {
     pub default: String,
     #[serde(default)]
     pub secret: bool,
+    /// 生成规则：目前支持 "base64-32"（安装时由客户端随机生成）
+    #[serde(default)]
+    pub generate: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -460,6 +463,11 @@ pub fn parse_meta(key: &str, manifest: &Item, raw: &str) -> Result<RepoApp, Stri
                     .unwrap_or("")
                     .to_string(),
                 secret: e.get("secret").and_then(|x| x.as_bool()).unwrap_or(false),
+                generate: e
+                    .get("generate")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
             });
         }
     }
