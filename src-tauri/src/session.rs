@@ -73,11 +73,16 @@ fn load_cached(dir: &Path) -> Option<CachedSession> {
 /// 换会话令牌
 /// - 网络错误：回落到原始 license（老服务端/断网也能用）
 /// - 授权错误（403/401）：直接报错，不回落（防止 license 被复制到别的电脑继续用）
-pub fn auth_token(base_url: &str, license_token: &str, dir: &Path) -> Result<String, String> {
-    if let Some(c) = load_cached(dir) {
+pub fn auth_token(
+    base_url: &str,
+    license_token: &str,
+    key_dir: &Path,
+    cache_dir: &Path,
+) -> Result<String, String> {
+    if let Some(c) = load_cached(cache_dir) {
         return Ok(c.token);
     }
-    match new_session(base_url, license_token, dir) {
+    match new_session(base_url, license_token, key_dir, cache_dir) {
         Ok(c) => Ok(c.token),
         Err(SessionError::Net(_)) => Ok(license_token.to_string()),
         Err(SessionError::Auth(msg)) => Err(msg),
@@ -94,12 +99,13 @@ enum SessionError {
 fn new_session(
     base_url: &str,
     license_token: &str,
-    dir: &Path,
+    key_dir: &Path,
+    cache_dir: &Path,
 ) -> Result<CachedSession, SessionError> {
     let (payload, signature) = license_token
         .split_once('.')
         .ok_or_else(|| SessionError::Net("license 格式不对".into()))?;
-    let device_pub = device_public(dir).map_err(SessionError::Net)?;
+    let device_pub = device_public(key_dir).map_err(SessionError::Net)?;
     let ts = chrono::Utc::now().timestamp();
     let mut nonce_raw = [0u8; 16];
     getrandom::getrandom(&mut nonce_raw)
@@ -109,7 +115,7 @@ fn new_session(
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
     let msg = format!("session|{payload}|{ts}|{nonce}");
-    let sig = sign(dir, &msg).map_err(SessionError::Net)?;
+    let sig = sign(key_dir, &msg).map_err(SessionError::Net)?;
 
     let url = format!("{}/api/session", base_url.trim_end_matches('/'));
     let body = serde_json::json!({
@@ -156,7 +162,8 @@ fn new_session(
         .unwrap_or_else(|| chrono::Utc::now().timestamp() + 900);
     let cached = CachedSession { token, exp };
     if let Ok(text) = serde_json::to_string(&cached) {
-        let _ = std::fs::write(session_path(dir), text);
+        let _ = std::fs::create_dir_all(cache_dir);
+        let _ = std::fs::write(session_path(cache_dir), text);
     }
     Ok(cached)
 }
@@ -188,7 +195,7 @@ mod tests {
         };
         std::fs::write(session_path(&dir), serde_json::to_string(&cached).unwrap()).unwrap();
         assert_eq!(
-            auth_token("http://127.0.0.1:9", "a.b", &dir).unwrap(),
+            auth_token("http://127.0.0.1:9", "a.b", &dir, &dir).unwrap(),
             "sess1.x.y"
         );
     }

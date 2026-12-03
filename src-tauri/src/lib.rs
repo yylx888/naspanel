@@ -490,7 +490,7 @@ async fn repo_sync(base_url: Option<String>) -> Result<repo_client::SyncReport, 
                 "模板更新已到期：已装的应用继续可用，但拉不到新模板；续费后可继续同步".into(),
             );
         }
-        let token = session::auth_token(&url, &info.token, &dir)?;
+        let token = session::auth_token(&url, &info.token, &work_dir(), &dir)?;
         repo_client::sync(&url, &token, &pk, &info.tier, &dir)
     })
     .await
@@ -528,7 +528,7 @@ async fn repo_check(base_url: Option<String>) -> Result<RepoCheck, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let info =
             license_client::load(&license_path(), &pk).ok_or("还没激活：先在向导里输入授权码")?;
-        let token = session::auth_token(&url, &info.token, &dir)?;
+        let token = session::auth_token(&url, &info.token, &work_dir(), &dir)?;
         let remote = repo_client::remote_version(&url, &token)?;
         let local = repo_client::local_version(&dir);
         Ok(RepoCheck {
