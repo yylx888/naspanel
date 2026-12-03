@@ -2,7 +2,7 @@
 
 ## 报告漏洞
 
-请**不要**开公开 issue。发送邮件到 `security@naspanel.online`，包含：
+请**不要**开公开 issue。发送邮件到 `29925534@naspanel.online`，包含：
 
 - 影响版本
 - 复现步骤或 PoC
