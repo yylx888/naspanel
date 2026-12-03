@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import StoreCard from '@/components/StoreCard.vue'
 import InstallDialog from '@/components/InstallDialog.vue'
@@ -20,6 +20,9 @@ const sort = ref<'default' | 'name'>('default')
 const drawer = ref(false)
 const current = ref<AppDef | null>(null)
 
+const PAGE_SIZE = 60
+const shown = ref(PAGE_SIZE)
+
 const list = computed(() => {
   const kw = (store.keyword ?? '').trim().toLowerCase()
   const arr = store.catalog.filter((a) => {
@@ -30,6 +33,15 @@ const list = computed(() => {
   if (sort.value === 'name') arr.sort((a, b) => a.name.localeCompare(b.name))
   return arr
 })
+
+const visible = computed(() => list.value.slice(0, shown.value))
+
+watch(
+  [category, () => store.keyword, sort],
+  () => {
+    shown.value = PAGE_SIZE
+  },
+)
 
 const stats = computed(() => {
   const total = store.catalog.length
@@ -108,12 +120,17 @@ async function syncTemplates() {
     <!-- 应用网格 -->
     <div v-if="list.length" class="grid">
       <StoreCard
-        v-for="app in list"
+        v-for="app in visible"
         :key="app.key"
         :app="app"
         :installed="store.isInstalled(app.key)"
         @open="open"
       />
+    </div>
+    <div v-if="list.length > visible.length" class="more">
+      <el-button size="small" @click="shown += PAGE_SIZE">
+        加载更多（已显示 {{ visible.length }} / {{ list.length }}）
+      </el-button>
     </div>
     <EmptyState v-else title="没有匹配的应用" desc="换个关键词，或选择「全部」分类看看" />
 
@@ -122,6 +139,12 @@ async function syncTemplates() {
 </template>
 
 <style scoped>
+.more {
+  display: flex;
+  justify-content: center;
+  padding: 18px 0 8px;
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

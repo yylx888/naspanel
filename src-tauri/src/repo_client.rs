@@ -172,11 +172,27 @@ pub fn download_file(
         item.file,
         file.path
     );
-    let resp = ureq::get(&url)
-        .set("Authorization", &format!("Bearer {token}"))
-        .timeout(std::time::Duration::from_secs(60))
-        .call()
-        .map_err(|e| format!("下载 {url} 失败：{e}"))?;
+    // 大量模板同步时偶发连接重置：网络类错误重试 3 次
+    let mut attempt = 0;
+    let resp = loop {
+        attempt += 1;
+        match ureq::get(&url)
+            .set("Authorization", &format!("Bearer {token}"))
+            .timeout(std::time::Duration::from_secs(60))
+            .call()
+        {
+            Ok(r) => break r,
+            Err(ureq::Error::Status(code, r)) if code >= 500 && attempt < 3 => {
+                let _ = r.into_string();
+                std::thread::sleep(std::time::Duration::from_millis(400 * attempt));
+            }
+            Err(ureq::Error::Transport(e)) if attempt < 3 => {
+                let _ = e;
+                std::thread::sleep(std::time::Duration::from_millis(400 * attempt));
+            }
+            Err(e) => return Err(format!("下载 {url} 失败：{e}")),
+        }
+    };
     let mut bytes: Vec<u8> = Vec::new();
     resp.into_reader()
         .read_to_end(&mut bytes)
