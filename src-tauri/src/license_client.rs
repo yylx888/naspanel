@@ -164,7 +164,7 @@ pub fn activate(
     machine_id: &str,
     public_b64: &str,
 ) -> Result<LicenseInfo, String> {
-    activate_with_email(base_url, code, machine_id, "", public_b64)
+    activate_with_email(base_url, code, machine_id, "", public_b64, "")
 }
 
 /// 带注册邮箱的激活：邮箱会存进服务端的激活记录，方便后期核对
@@ -174,9 +174,10 @@ pub fn activate_with_email(
     machine_id: &str,
     email: &str,
     public_b64: &str,
+    device_pub: &str,
 ) -> Result<LicenseInfo, String> {
     let url = format!("{}/api/activate", base_url.trim_end_matches('/'));
-    let body = serde_json::json!({ "code": code, "machine_id": machine_id, "email": email });
+    let body = serde_json::json!({ "code": code, "machine_id": machine_id, "email": email, "device_pub": device_pub });
     let resp = post_json(&url, &body)?;
     let signed = take_license(&resp)?;
     LicenseInfo::from_signed(public_b64, &signed)
@@ -187,9 +188,11 @@ pub fn rebind(
     code: &str,
     machine_id: &str,
     public_b64: &str,
+    device_pub: &str,
 ) -> Result<LicenseInfo, String> {
     let url = format!("{}/api/rebind", base_url.trim_end_matches('/'));
-    let body = serde_json::json!({ "code": code, "machine_id": machine_id });
+    let body =
+        serde_json::json!({ "code": code, "machine_id": machine_id, "device_pub": device_pub });
     let resp = post_json(&url, &body)?;
     let signed = take_license(&resp)?;
     LicenseInfo::from_signed(public_b64, &signed)

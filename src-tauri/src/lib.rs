@@ -4,6 +4,7 @@ pub mod docker;
 pub mod frp;
 pub mod license_client;
 pub mod repo_client;
+mod session;
 pub mod skill;
 pub mod spec;
 pub mod ssh;
@@ -433,12 +434,14 @@ async fn license_activate(
     tauri::async_runtime::spawn_blocking(move || {
         let client = SshClient::new(conn, &dir)?;
         let machine_id = license_client::machine_code(&client)?;
+        let dev = session::device_public(&dir)?;
         let info = license_client::activate_with_email(
             &url,
             &code,
             &machine_id,
             email.as_deref().unwrap_or(""),
             &pk,
+            &dev,
         )?;
         license_client::save(&license_path(), &info)?;
         Ok(info)
@@ -461,7 +464,8 @@ async fn license_rebind(
     tauri::async_runtime::spawn_blocking(move || {
         let client = SshClient::new(conn, &dir)?;
         let machine_id = license_client::machine_code(&client)?;
-        let info = license_client::rebind(&url, &code, &machine_id, &pk)?;
+        let dev = session::device_public(&dir)?;
+        let info = license_client::rebind(&url, &code, &machine_id, &pk, &dev)?;
         license_client::save(&license_path(), &info)?;
         Ok(info)
     })
@@ -484,7 +488,8 @@ async fn repo_sync(base_url: Option<String>) -> Result<repo_client::SyncReport, 
                 "模板更新已到期：已装的应用继续可用，但拉不到新模板；续费后可继续同步".into(),
             );
         }
-        repo_client::sync(&url, &info.token, &pk, &info.tier, &dir)
+        let token = session::auth_token(&url, &info.token, &dir)?;
+        repo_client::sync(&url, &token, &pk, &info.tier, &dir)
     })
     .await
     .map_err(|e| format!("任务异常：{e}"))?
@@ -521,7 +526,8 @@ async fn repo_check(base_url: Option<String>) -> Result<RepoCheck, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let info =
             license_client::load(&license_path(), &pk).ok_or("还没激活：先在向导里输入授权码")?;
-        let remote = repo_client::remote_version(&url, &info.token)?;
+        let token = session::auth_token(&url, &info.token, &dir)?;
+        let remote = repo_client::remote_version(&url, &token)?;
         let local = repo_client::local_version(&dir);
         Ok(RepoCheck {
             need_sync: local != remote,
