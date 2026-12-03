@@ -91,14 +91,19 @@ enum SessionError {
     Auth(String),
 }
 
-fn new_session(base_url: &str, license_token: &str, dir: &Path) -> Result<CachedSession, SessionError> {
+fn new_session(
+    base_url: &str,
+    license_token: &str,
+    dir: &Path,
+) -> Result<CachedSession, SessionError> {
     let (payload, signature) = license_token
         .split_once('.')
         .ok_or_else(|| SessionError::Net("license 格式不对".into()))?;
     let device_pub = device_public(dir).map_err(SessionError::Net)?;
     let ts = chrono::Utc::now().timestamp();
     let mut nonce_raw = [0u8; 16];
-    getrandom::getrandom(&mut nonce_raw).map_err(|e| SessionError::Net(format!("生成随机数失败：{e}")))?;
+    getrandom::getrandom(&mut nonce_raw)
+        .map_err(|e| SessionError::Net(format!("生成随机数失败：{e}")))?;
     let nonce = nonce_raw
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -181,6 +186,9 @@ mod tests {
             exp: chrono::Utc::now().timestamp() + 600,
         };
         std::fs::write(session_path(&dir), serde_json::to_string(&cached).unwrap()).unwrap();
-        assert_eq!(auth_token("http://127.0.0.1:9", "a.b", &dir).unwrap(), "sess1.x.y");
+        assert_eq!(
+            auth_token("http://127.0.0.1:9", "a.b", &dir).unwrap(),
+            "sess1.x.y"
+        );
     }
 }
