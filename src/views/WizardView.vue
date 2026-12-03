@@ -119,6 +119,7 @@ async function testNas() {
   try {
     const r = await probeNas({ ...nas, dataRoot: '' })
     probe.value = r
+    store.applyProbe(r)
     dataRoot.value = r.storageVolumes[0].path
     store.nas.ip = nas.ip
     store.nas.sshPort = nas.sshPort

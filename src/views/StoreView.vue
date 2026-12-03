@@ -26,9 +26,11 @@ const shown = ref(PAGE_SIZE)
 const list = computed(() => {
   const kw = (store.keyword ?? '').trim().toLowerCase()
   const arr = store.catalog.filter((a) => {
+    // 已知 NAS 架构时，只展示支持该架构的模板（架构未知的按 amd64 处理）
+    const byArch = !store.nasArch || (a.arch.length ? a.arch.includes(store.nasArch) : store.nasArch === 'amd64')
     const byCat = category.value === '全部' || a.category === category.value
     const byKw = !kw || a.name.toLowerCase().includes(kw) || a.summary.includes(kw)
-    return byCat && byKw
+    return byArch && byCat && byKw
   })
   if (sort.value === 'name') arr.sort((a, b) => a.name.localeCompare(b.name))
   return arr

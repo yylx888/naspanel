@@ -516,6 +516,9 @@ export interface RepoApp {
   env: RepoAppEnv[]
   health: RepoAppHealth | null
   docs: string
+  arch?: string[]
+  verified?: boolean
+  origin?: string
 }
 
 export async function assetBase(): Promise<string> {

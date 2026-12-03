@@ -32,6 +32,9 @@ export interface AppDef {
   iconText: string
   /** 模板官方图标 URL（仓库 /icons/<key>.png）；加载失败回退首字母 */
   icon?: string
+  /** 社区导入的模板：未验证时标记「社区模板」 */
+  verified?: boolean
+  origin?: 'curated' | 'community'
   color: string
   /** 来自仓库的模板自带部署配方；没有时回落到内置 recipes.ts */
   recipe?: import('@/data/recipes').Recipe

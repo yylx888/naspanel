@@ -139,6 +139,11 @@ export const usePanelStore = defineStore('panel', {
     composeMode: 'v2' as 'v2' | 'v1' | 'none',
     /** NAS 上的原始容器列表（含非本软件创建的） */
     containers: [] as RemoteContainer[],
+    /** 最近一次 NAS 探测结果（架构/内存/Docker） */
+    nasArch: '' as '' | 'amd64' | 'arm64',
+    nasMemGb: 0,
+    nasDocker: '',
+    nasCompose: 'none' as 'v2' | 'v1' | 'none',
     /** 侧栏主机实时卡（真实实现由 SSH 定时采样） */
     host: {
       docker: '24.0.7',
@@ -174,6 +179,13 @@ export const usePanelStore = defineStore('panel', {
     },
 
     /** 选品牌：顺手把 SSH 端口换成该品牌默认值 */
+    applyProbe(r: { arch: 'amd64' | 'arm64'; memGb: number; dockerVersion: string; compose: 'v2' | 'v1' | 'none' }) {
+      this.nasArch = r.arch
+      this.nasMemGb = r.memGb
+      this.nasDocker = r.dockerVersion
+      this.nasCompose = r.compose
+    },
+
     setBrand(id: BrandId) {
       this.brand = id
       this.nas.sshPort = brandOf(id).defaultSshPort

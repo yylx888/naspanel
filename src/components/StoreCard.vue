@@ -25,6 +25,8 @@ const emit = defineEmits<{ (e: 'open', app: AppDef): void }>()
       {{ installed ? '已部署' : '未部署' }}
     </span>
     <span v-if="app.tier === 'plus'" class="sc__plus">PLUS</span>
+    <span v-else-if="app.origin === 'community' && !app.verified" class="sc__flag">社区模板</span>
+    <span v-else-if="app.verified" class="sc__flag sc__flag--ok">已验证</span>
   </article>
 </template>
 
@@ -105,5 +107,20 @@ const emit = defineEmits<{ (e: 'open', app: AppDef): void }>()
   background: var(--np-plus-weak);
   border-radius: 4px;
   padding: 1px 4px;
+}
+.sc__flag {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--np-text-3);
+  background: var(--np-surface-2);
+  border: 1px solid var(--np-line);
+}
+.sc__flag--ok {
+  color: var(--np-success);
+  border-color: color-mix(in srgb, var(--np-success) 40%, transparent);
 }
 </style>

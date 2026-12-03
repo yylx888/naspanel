@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import AppIcon from '@/components/AppIcon.vue'
 import DocPanel from '@/components/DocPanel.vue'
 import { usePanelStore } from '@/stores/panel'
-import { openExternal, checkPorts, isDesktop } from '@/services/bridge'
-import type { AppDef } from '@/types'
+import { openExternal, checkPorts, isDesktop, probeNas } from '@/services/bridge'
+import type { AppDef, ProbeResult } from '@/types'
 
 const props = defineProps<{ modelValue: boolean; app: AppDef | null }>()
 const emit = defineEmits<{
@@ -19,8 +20,10 @@ const remoteTaken = ref<number[]>([])
 const usedPorts = computed(() =>
   Array.from(new Set([22, 10000, ...remoteTaken.value, ...store.instances.map((i) => i.hostPort)])),
 )
-const freeGb = 1832
-const memGb = 16
+/** 打开安装弹窗时真实探测一次 NAS（架构/内存/Docker/空闲空间） */
+const host = ref<ProbeResult | null>(null)
+const probing = ref(false)
+const probeError = ref('')
 
 const tab = ref<'install' | 'docs'>('install')
 const form = reactive({ dataRoot: '', hostPort: 0, env: {} as Record<string, string> })
@@ -72,7 +75,7 @@ watch(
     portNotice.value = free !== wanted ? `${wanted} 已被占用，已自动改为 ${free}（可手动修改）` : ''
     form.env = Object.fromEntries(app.env.map((e) => [e.key, e.value]))
     checked.value = false
-    void refreshPorts()
+    void runProbe().then(() => refreshPorts())
   },
   { immediate: true },
 )
@@ -91,21 +94,69 @@ watch(
   },
 )
 
-const diskOk = computed(() => (props.app?.requirements.diskGb ?? 0) <= freeGb)
-const memOk = computed(() => (props.app?.requirements.memMb ?? 0) / 1024 <= memGb)
+/** 数据目录所在卷的空闲空间（取路径前缀匹配的卷，取不到就用最大空闲卷） */
+const freeDiskGb = computed(() => {
+  const vols = host.value?.storageVolumes ?? []
+  if (!vols.length) return 0
+  const root = form.dataRoot || ''
+  const hit = vols.find((v) => root.startsWith(v.path))
+  if (hit) return hit.freeGb
+  return Math.max(...vols.map((v) => v.freeGb))
+})
+const diskOk = computed(
+  () => !!host.value && (props.app?.requirements.diskGb ?? 0) <= freeDiskGb.value,
+)
+const memOk = computed(
+  () => !!host.value && (props.app?.requirements.memMb ?? 0) / 1024 <= (host.value?.memGb ?? 0),
+)
+const archOk = computed(() => {
+  if (!host.value) return false
+  return (props.app?.arch ?? []).includes(host.value.arch)
+})
+const dockerOk = computed(
+  () => !!host.value && host.value.dockerVersion !== '未安装' && host.value.compose !== 'none',
+)
+const portOk = computed(() => !!form.hostPort && !remoteTaken.value.includes(form.hostPort))
+const allOk = computed(() => diskOk.value && memOk.value && archOk.value && dockerOk.value && portOk.value)
 const gated = computed(() => props.app?.tier === 'plus' && !store.isPlus)
 
-function doCheck() {
+async function runProbe() {
+  if (!isDesktop() || !store.nas.ip) {
+    probeError.value = '未连接 NAS，无法自检'
+    return
+  }
+  probing.value = true
+  probeError.value = ''
+  try {
+    const r = await probeNas({ ...store.nas })
+    host.value = r
+    store.applyProbe(r)
+  } catch (e) {
+    host.value = null
+    probeError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    probing.value = false
+  }
+}
+
+async function doCheck() {
   checking.value = true
   checked.value = false
-  setTimeout(() => {
+  try {
+    await runProbe()
+    await refreshPorts()
+  } finally {
     checking.value = false
-    checked.value = true
-  }, 600)
+    checked.value = allOk.value
+  }
 }
 
 function install() {
   if (!props.app) return
+  if (!allOk.value) {
+    ElMessage.warning('安装前检查未通过，请先处理红色项')
+    return
+  }
   store.install(props.app, { hostPort: form.hostPort, dataRoot: form.dataRoot, env: { ...form.env } })
   emit('installed', props.app)
   open.value = false
@@ -174,13 +225,13 @@ function install() {
               <div>
                 <div class="d__label">安装位置</div>
                 <el-input v-model="form.dataRoot" class="d__path" />
-                <div class="d__hint">建议保持默认。目录必须在这一块存储卷上，剩余 {{ freeGb }}GB。</div>
+                <div class="d__hint">建议保持默认。目录必须在这一块存储卷上，剩余 {{ host ? freeDiskGb : '—' }}GB。</div>
               </div>
               <div>
                 <div class="d__label">访问端口</div>
                 <div class="np-row np-gap-8">
                   <el-input-number v-model="form.hostPort" :min="1" :max="65535" :controls="false" style="width: 130px" />
-                  <span class="np-tag np-tag--success">可用</span>
+                  <span class="np-tag" :class="portOk ? 'np-tag--success' : 'np-tag--danger'">{{ portOk ? '可用' : '冲突' }}</span>
                 </div>
                 <div v-if="portNotice" class="d__notice">{{ portNotice }}</div>
                 <div class="d__hint">装好后用 http://{{ store.nas.ip }}:{{ form.hostPort }} 访问。</div>
@@ -200,33 +251,46 @@ function install() {
             <div class="d__check">
               <div class="d__check-head">
                 <span>安装前检查</span>
-                <el-button v-if="!checked" size="small" text type="primary" :loading="checking" @click="doCheck">
-                  重新检查
+                <el-button size="small" text type="primary" :loading="checking || probing" @click="doCheck">
+                  {{ checked ? '重新检查' : '立即检查' }}
                 </el-button>
-                <span v-else class="np-tag np-tag--success">已通过</span>
+                <span v-if="checked && allOk" class="np-tag np-tag--success">已通过</span>
+                <span v-else-if="checked" class="np-tag np-tag--danger">未通过</span>
+              </div>
+              <div v-if="probeError" class="d__check-row">
+                <el-icon :size="14" color="var(--np-danger)"><CircleClose /></el-icon>
+                自检失败：{{ probeError }}
               </div>
               <div class="d__check-row">
                 <el-icon :size="14" :color="diskOk ? 'var(--np-success)' : 'var(--np-danger)'"><CircleCheck /></el-icon>
-                磁盘空间：需 {{ app.requirements.diskGb }}GB，可用 {{ freeGb }}GB
+                磁盘空间：需 {{ app.requirements.diskGb }}GB，可用 {{ host ? freeDiskGb : '—' }}GB
+                <span v-if="!host" class="d__check-hint">（未探测）</span>
               </div>
               <div class="d__check-row">
                 <el-icon :size="14" :color="memOk ? 'var(--np-success)' : 'var(--np-danger)'"><CircleCheck /></el-icon>
-                内存：需 {{ app.requirements.memMb }}MB，可用 {{ memGb * 1024 }}MB
+                内存：需 {{ app.requirements.memMb }}MB，可用 {{ host ? host.memGb * 1024 + 'MB' : '—' }}
               </div>
               <div class="d__check-row">
-                <el-icon :size="14" color="var(--np-success)"><CircleCheck /></el-icon>
-                架构：{{ app.arch.join(' / ') }} 与 NAS 一致
-              </div>
-              <div class="d__check-row">
-                <el-icon :size="14" color="var(--np-success)"><CircleCheck /></el-icon>
-                运行依赖：Docker 24.0.7 · compose v2
-              </div>
-              <div class="d__check-row">
-                <el-icon :size="14" color="var(--np-success)"><CircleCheck /></el-icon>
-                <template v-if="remoteTaken.length">
-                  端口预检：已核对 NAS 上 {{ remoteTaken.length }} 个已占端口，当前端口可用
+                <el-icon :size="14" :color="archOk ? 'var(--np-success)' : 'var(--np-danger)'"><CircleCheck /></el-icon>
+                <template v-if="host">
+                  架构：NAS {{ host.arch }}，模板支持 {{ app.arch.join(' / ') }}
+                  <span v-if="!archOk" class="d__check-hint">（不匹配，不能安装）</span>
                 </template>
-                <template v-else>端口预检：按本软件已装应用判断（NAS 实测端口未取到）</template>
+                <template v-else>架构：未探测</template>
+              </div>
+              <div class="d__check-row">
+                <el-icon :size="14" :color="dockerOk ? 'var(--np-success)' : 'var(--np-danger)'"><CircleCheck /></el-icon>
+                <template v-if="host">
+                  运行依赖：Docker {{ host.dockerVersion }} · compose {{ host.compose === 'none' ? '缺失' : host.compose }}
+                </template>
+                <template v-else>运行依赖：未探测</template>
+              </div>
+              <div class="d__check-row">
+                <el-icon :size="14" :color="portOk ? 'var(--np-success)' : 'var(--np-danger)'"><CircleCheck /></el-icon>
+                <template v-if="remoteTaken.length">
+                  端口预检：已核对 NAS 上 {{ remoteTaken.length }} 个已占端口，{{ portOk ? '当前端口可用' : '当前端口冲突' }}
+                </template>
+                <template v-else>端口预检：未取到 NAS 端口，按本软件已装应用判断</template>
               </div>
             </div>
           </template>
@@ -243,7 +307,7 @@ function install() {
       <div class="dlg__foot">
         <el-button @click="open = false">取消</el-button>
         <el-button v-if="installedInstance" @click="$router.push('/apps')">去管理</el-button>
-        <el-button v-else-if="!gated" type="primary" @click="install">开始安装</el-button>
+        <el-button v-else-if="!gated" type="primary" :disabled="!allOk" @click="install">开始安装</el-button>
       </div>
     </template>
   </el-dialog>

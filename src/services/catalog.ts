@@ -39,7 +39,11 @@ export function repoAppToDef(a: RepoApp, iconBase = ''): AppDef {
     summary: a.summary,
     tier: (a.tier === 'plus' ? 'plus' : 'base') as Tier,
     version: a.version || '',
-    arch: ['amd64', 'arm64'],
+    arch: (a.arch && a.arch.length ? a.arch : ['amd64', 'arm64']).filter(
+      (x): x is 'amd64' | 'arm64' => x === 'amd64' || x === 'arm64',
+    ),
+    verified: a.verified === true,
+    origin: a.origin === 'community' ? 'community' : 'curated',
     ports: a.ports.map((p) => ({
       name: p.name || 'web',
       container: p.container,
