@@ -120,6 +120,7 @@ fn new_session(
         "sig": sig,
     });
     let resp = ureq::post(&url)
+        .set("Content-Type", "application/json")
         .timeout(std::time::Duration::from_secs(15))
         .send_string(&body.to_string());
     let value: serde_json::Value = match resp {

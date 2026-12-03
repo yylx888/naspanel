@@ -1,5 +1,6 @@
 pub mod backup;
 pub mod compose;
+mod content;
 pub mod docker;
 pub mod frp;
 pub mod license_client;

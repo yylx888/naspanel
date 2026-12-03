@@ -190,6 +190,14 @@ pub fn download_file(
         ));
     }
 
+    // 付费内容：先验密文哈希，再用内容密钥解成明文落盘
+    let bytes = if crate::content::is_encrypted(&bytes) {
+        let key = crate::content::key(base_url, token, cache_dir)?;
+        crate::content::decrypt(&key, &bytes)?
+    } else {
+        bytes
+    };
+
     let dest = cache_dir.join("files").join(&item.file).join(&file.path);
     if let Some(dir) = dest.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("建目录失败：{e}"))?;
