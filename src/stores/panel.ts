@@ -19,6 +19,7 @@ import {
   listenDeployProgress,
   listContainers,
   removeApp,
+  assetBase,
   repoApps as fetchRepoApps,
   repoCheck,
   repoSync,
@@ -110,6 +111,7 @@ export const usePanelStore = defineStore('panel', {
     repo: { version: '', total: 0, changed: 0, syncedAt: '' },
     /** 仓库里的模板（有值时商店页以它为准） */
     repoApps: [] as RepoApp[],
+    iconBase: '',
     /** 同步到本地的套件 */
     bundles: [] as RepoBundle[],
     /** 最近一次自动升级的厂商 skill（用于提示） */
@@ -155,7 +157,8 @@ export const usePanelStore = defineStore('panel', {
     /** 顶栏角标：还没在任务中心看过的任务数 */
     unreadTaskCount: (s) => s.tasks.filter((t) => !t.read).length,
     /** 商店页数据源：同步过仓库就用仓库，否则用内置 */
-    catalog: (s): AppDef[] => (s.repoApps.length ? s.repoApps.map(repoAppToDef) : s.apps),
+    catalog: (s): AppDef[] =>
+      s.repoApps.length ? s.repoApps.map((a) => repoAppToDef(a, s.iconBase)) : s.apps,
     updatable: (s) => s.instances.filter((i) => i.latestVersion && i.latestVersion !== i.version),
     updatableCount(): number {
       return this.updatable.length
@@ -661,6 +664,9 @@ export const usePanelStore = defineStore('panel', {
 
     async loadCatalog(): Promise<void> {
       if (!isDesktop()) return
+      if (!this.iconBase) {
+        this.iconBase = await assetBase().catch(() => '')
+      }
       try {
         this.repoApps = await fetchRepoApps()
       } catch {

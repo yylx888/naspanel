@@ -1,11 +1,23 @@
 <script setup lang="ts">
-withDefaults(
+import { ref, watch } from 'vue'
+
+const props = withDefaults(
   defineProps<{
     text: string
     color: string
     size?: number
+    /** 官方图标 URL；加载失败回退到首字母 */
+    src?: string
   }>(),
   { size: 44 },
+)
+
+const failed = ref(false)
+watch(
+  () => props.src,
+  () => {
+    failed.value = false
+  },
 )
 </script>
 
@@ -21,11 +33,26 @@ withDefaults(
       boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.16), 0 6px 18px ${color}40`,
     }"
   >
-    <span class="app-icon__text">{{ text }}</span>
+    <img
+      v-if="src && !failed"
+      class="app-icon__img"
+      :src="src"
+      alt=""
+      loading="lazy"
+      @error="failed = true"
+    />
+    <span v-else class="app-icon__text">{{ text }}</span>
   </div>
 </template>
 
 <style scoped>
+.app-icon__img {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+  display: block;
+}
+
 .app-icon {
   position: relative;
   flex-shrink: 0;

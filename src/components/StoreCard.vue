@@ -18,9 +18,9 @@ const emit = defineEmits<{ (e: 'open', app: AppDef): void }>()
     @keydown.space.prevent="emit('open', app)"
   >
     <span class="sc__glow" :style="{ background: app.color }" />
-    <AppIcon :text="app.iconText" :color="app.color" :size="48" class="sc__icon" />
+    <AppIcon :text="app.iconText" :color="app.color" :size="48" :src="app.icon" class="sc__icon" />
     <div class="sc__name">{{ app.name }}</div>
-    <div class="sc__meta">{{ app.category }} · v{{ app.version }}</div>
+    <div class="sc__meta">{{ app.category }}{{ app.version ? ` · v${app.version}` : '' }}</div>
     <span class="np-pill" :class="{ 'np-pill--on': installed }">
       {{ installed ? '已部署' : '未部署' }}
     </span>

@@ -12,7 +12,7 @@ function colorOf(key: string): string {
 }
 
 /** 仓库 meta.json → 界面用的模板定义（带可部署的 recipe） */
-export function repoAppToDef(a: RepoApp): AppDef {
+export function repoAppToDef(a: RepoApp, iconBase = ''): AppDef {
   const recipe: Recipe = {
     image: a.image,
     volumes: a.volumes
@@ -38,7 +38,7 @@ export function repoAppToDef(a: RepoApp): AppDef {
     category: a.category || '其他',
     summary: a.summary,
     tier: (a.tier === 'plus' ? 'plus' : 'base') as Tier,
-    version: a.version || '1.0.0',
+    version: a.version || '',
     arch: ['amd64', 'arm64'],
     ports: a.ports.map((p) => ({
       name: p.name || 'web',
@@ -58,6 +58,7 @@ export function repoAppToDef(a: RepoApp): AppDef {
     })),
     requirements: { memMb: 512, diskGb: 1 },
     iconText: (a.name || a.key).slice(0, 1),
+    icon: iconBase ? `${iconBase.replace(/\/$/, '')}/icons/${a.key}.png` : undefined,
     color: colorOf(a.key),
     recipe,
   }

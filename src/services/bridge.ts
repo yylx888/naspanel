@@ -518,6 +518,11 @@ export interface RepoApp {
   docs: string
 }
 
+export async function assetBase(): Promise<string> {
+  if (!isDesktop()) return ''
+  return invoke<string>('asset_base')
+}
+
 export async function repoApps(): Promise<RepoApp[]> {
   requireDesktop('读取模板清单')
   return invoke('repo_apps')

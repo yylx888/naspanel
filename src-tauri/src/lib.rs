@@ -421,6 +421,12 @@ fn license_info() -> Option<license_client::LicenseInfo> {
     license_client::load(&license_path(), &public_key())
 }
 
+/// 静态资源根地址（图标等走这个 base，便于自建服务端）
+#[tauri::command]
+fn asset_base() -> String {
+    fixed_base_url()
+}
+
 /// 激活：先 SSH 采集机器码，再向授权服务换 license
 #[tauri::command]
 async fn license_activate(
@@ -834,6 +840,7 @@ pub fn run() {
             skill_login_url,
             skill_login_code,
             license_info,
+            asset_base,
             license_activate,
             license_rebind,
             repo_sync,

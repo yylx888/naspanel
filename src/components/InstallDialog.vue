@@ -123,7 +123,7 @@ function install() {
   >
     <template #header>
       <div v-if="app" class="dlg__head">
-        <AppIcon :text="app.iconText" :color="app.color" :size="44" />
+        <AppIcon :text="app.iconText" :color="app.color" :size="44" :src="app.icon" />
         <div class="np-grow">
           <div class="dlg__name">
             {{ app.name }}
