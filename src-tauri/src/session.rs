@@ -58,16 +58,37 @@ fn sign(dir: &Path, msg: &str) -> Result<String, String> {
 struct CachedSession {
     token: String,
     exp: i64,
+    /// license 指纹（code）；换了授权码就不复用旧会话
+    #[serde(default)]
+    code: String,
 }
 
-fn load_cached(dir: &Path) -> Option<CachedSession> {
+fn load_cached(dir: &Path, code: &str) -> Option<CachedSession> {
     let text = std::fs::read_to_string(session_path(dir)).ok()?;
     let s: CachedSession = serde_json::from_str(&text).ok()?;
+    if s.code != code {
+        return None;
+    }
     if s.exp - SESSION_TTL_SKEW > chrono::Utc::now().timestamp() {
         Some(s)
     } else {
         None
     }
+}
+
+/// 从 license token 的 payload 里取授权码，取不到就用 token 哈希兜底
+fn license_code(license_token: &str) -> String {
+    if let Some((payload, _)) = license_token.split_once('.') {
+        if let Ok(raw) = B64.decode(payload) {
+            if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&raw) {
+                if let Some(code) = v.get("code").and_then(|c| c.as_str()) {
+                    return code.to_string();
+                }
+            }
+        }
+    }
+    use sha2::{Digest, Sha256};
+    format!("{:x}", Sha256::digest(license_token.as_bytes()))
 }
 
 /// 换会话令牌
@@ -79,10 +100,11 @@ pub fn auth_token(
     key_dir: &Path,
     cache_dir: &Path,
 ) -> Result<String, String> {
-    if let Some(c) = load_cached(cache_dir) {
+    let code = license_code(license_token);
+    if let Some(c) = load_cached(cache_dir, &code) {
         return Ok(c.token);
     }
-    match new_session(base_url, license_token, key_dir, cache_dir) {
+    match new_session(base_url, license_token, &code, key_dir, cache_dir) {
         Ok(c) => Ok(c.token),
         Err(SessionError::Net(_)) => Ok(license_token.to_string()),
         Err(SessionError::Auth(msg)) => Err(msg),
@@ -99,6 +121,7 @@ enum SessionError {
 fn new_session(
     base_url: &str,
     license_token: &str,
+    code: &str,
     key_dir: &Path,
     cache_dir: &Path,
 ) -> Result<CachedSession, SessionError> {
@@ -160,7 +183,11 @@ fn new_session(
         .get("expires_at")
         .and_then(|v| v.as_i64())
         .unwrap_or_else(|| chrono::Utc::now().timestamp() + 900);
-    let cached = CachedSession { token, exp };
+    let cached = CachedSession {
+        token,
+        exp,
+        code: code.to_string(),
+    };
     if let Ok(text) = serde_json::to_string(&cached) {
         let _ = std::fs::create_dir_all(cache_dir);
         let _ = std::fs::write(session_path(cache_dir), text);
@@ -192,10 +219,15 @@ mod tests {
         let cached = CachedSession {
             token: "sess1.x.y".into(),
             exp: chrono::Utc::now().timestamp() + 600,
+            code: "NP-PLUS-TEST".into(),
         };
         std::fs::write(session_path(&dir), serde_json::to_string(&cached).unwrap()).unwrap();
+        // license 的 payload 不是合法 base64 时，用 token 哈希作指纹
+        // 这里换成合法 payload 才能命中缓存
+        let payload = B64.encode(serde_json::json!({ "code": "NP-PLUS-TEST" }).to_string());
+        let token = format!("{payload}.sig");
         assert_eq!(
-            auth_token("http://127.0.0.1:9", "a.b", &dir, &dir).unwrap(),
+            auth_token("http://127.0.0.1:9", &token, &dir, &dir).unwrap(),
             "sess1.x.y"
         );
     }

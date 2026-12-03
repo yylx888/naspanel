@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -13,6 +13,7 @@ const props = withDefaults(
 )
 
 const failed = ref(false)
+const useImg = computed(() => !!props.src && !failed.value)
 watch(
   () => props.src,
   () => {
@@ -24,13 +25,14 @@ watch(
 <template>
   <div
     class="app-icon"
+    :class="{ 'app-icon--img': useImg }"
     :style="{
       width: size + 'px',
       height: size + 'px',
       borderRadius: Math.round(size * 0.28) + 'px',
       fontSize: Math.round(size * 0.32) + 'px',
-      background: `linear-gradient(145deg, ${color} 0%, ${color}9c 100%)`,
-      boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.16), 0 6px 18px ${color}40`,
+      background: useImg ? 'transparent' : `linear-gradient(145deg, ${color} 0%, ${color}9c 100%)`,
+      boxShadow: useImg ? 'none' : `inset 0 0 0 1px rgba(255,255,255,0.16), 0 6px 18px ${color}40`,
     }"
   >
     <img
@@ -47,8 +49,8 @@ watch(
 
 <style scoped>
 .app-icon__img {
-  width: 82%;
-  height: 82%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   display: block;
 }
