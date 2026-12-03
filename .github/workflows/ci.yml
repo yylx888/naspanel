@@ -76,10 +76,26 @@ jobs:
 
       - run: npm ci
 
+      # 没有配置更新签名密钥时跳过构建，避免红叉（本地可用 release.ps1 出包）
+      - name: 检查签名密钥
+        id: guard
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "ok=no" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置 TAURI_SIGNING_PRIVATE_KEY，跳过 tauri build"
+          else
+            echo "ok=yes" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: tauri build
+        if: steps.guard.outputs.ok == 'yes'
         run: npm run tauri build
 
       - name: 收集产物
+        if: steps.guard.outputs.ok == 'yes'
         shell: bash
         run: |
           mkdir -p out
@@ -88,6 +104,7 @@ jobs:
           ls -lh out
 
       - uses: actions/upload-artifact@v4
+        if: steps.guard.outputs.ok == 'yes'
         with:
           name: naspanel-windows
           path: out/*
@@ -95,7 +112,7 @@ jobs:
 
       - name: 附到 Release
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.guard.outputs.ok == 'yes'
         with:
           files: out/*
           generate_release_notes: true
