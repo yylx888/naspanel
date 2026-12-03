@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="236" height="236" viewBox="0 0 236 236" fill="none" role="img" aria-label="naspanel">
+<g transform="translate(0 0) scale(1.0)">
+  <rect x="63" y="55" width="23" height="126" fill="#FFFFFF"/>
+  <path fill="#FFFFFF" d="M98 55 H114.5 A62.5 62.5 0 0 1 177 117.5 V141 H154 V117.5 A39.5 39.5 0 0 0 114.5 78 H98 Z"/>
+  <rect x="154" y="157" width="23" height="23" fill="#00EEFC"/>
+</g>
+</svg>

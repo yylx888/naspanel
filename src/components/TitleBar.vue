@@ -1,5 +1,18 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
 import { isDesktop } from '@/services/bridge'
+
+const appVersion = ref('')
+
+onMounted(async () => {
+  if (!isDesktop()) return
+  try {
+    const { getVersion } = await import('@tauri-apps/api/app')
+    appVersion.value = await getVersion()
+  } catch {
+    appVersion.value = ''
+  }
+})
 
 /** 自定义标题栏：Tauri 里关掉系统装饰后用它拖窗与最小化/关闭 */
 async function win(action: 'min' | 'max' | 'close') {
@@ -15,10 +28,10 @@ async function win(action: 'min' | 'max' | 'close') {
 <template>
   <header class="tb" data-tauri-drag-region>
     <div class="tb__brand" data-tauri-drag-region>
-      <div class="tb__logo">N</div>
+      <img class="tb__logo" src="@/assets/mark.svg" alt="" />
       <span class="tb__name">NasPanel</span>
       <span class="tb__dot" />
-      <span class="tb__ver">v0.1 内测</span>
+      <span v-if="appVersion" class="tb__ver">v{{ appVersion }}</span>
     </div>
 
     <div class="tb__drag" data-tauri-drag-region />
@@ -57,15 +70,8 @@ async function win(action: 'min' | 'max' | 'close') {
 .tb__logo {
   width: 20px;
   height: 20px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #3b82f6, #7c5cff);
-  color: var(--np-on-brand);
-  font-size: var(--np-fs-sm);
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 16px rgba(59, 130, 246, 0.45);
+  display: block;
+  flex-shrink: 0;
 }
 .tb__name {
   font-size: var(--np-fs-sm);
