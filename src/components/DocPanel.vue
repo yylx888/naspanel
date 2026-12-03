@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 import { DOCS, GENERIC_DOC } from '@/data/mock'
 
 const props = defineProps<{ appKey: string }>()
@@ -28,7 +29,9 @@ watch(
 )
 
 const topics = computed(() => TOPIC_MAP[props.appKey] ?? [])
-const html = computed(() => marked.parse(DOCS[active.value] ?? GENERIC_DOC) as string)
+const html = computed(() =>
+  DOMPurify.sanitize(marked.parse(DOCS[active.value] ?? GENERIC_DOC) as string),
+)
 </script>
 
 <template>

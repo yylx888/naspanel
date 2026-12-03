@@ -330,6 +330,7 @@ async fn skill_install(brand: String) -> Result<SkillStatus, String> {
     }
     let res = resource_dir();
     let dest = skills_dir();
+    let pk = public_key();
     let cache_root = std::env::var("LOCALAPPDATA")
         .map(|p| PathBuf::from(p).join("Cache"))
         .unwrap_or_else(|_| work_dir().join("Cache"));
@@ -340,7 +341,7 @@ async fn skill_install(brand: String) -> Result<SkillStatus, String> {
         let (src, force) = if from_repo.join("SKILL.md").exists() {
             (from_repo, true)
         } else {
-            let pkg = skill::fetch_package(&fixed_base_url(), &brand, &skill_pkg_cache())?;
+            let pkg = skill::fetch_package(&fixed_base_url(), &brand, &skill_pkg_cache(), &pk)?;
             (pkg, true)
         };
         let dir = skill::install_from_dir(&src, &brand, &dest, force)?;
@@ -619,7 +620,11 @@ async fn tunnel_remove(conn: NasConn) -> Result<String, String> {
 
 /// frps 安装脚本文本（给用户在自己的服务器上执行）
 #[tauri::command]
-fn frps_install_script(port: Option<u16>, token: String, dashboard_port: Option<u16>) -> String {
+fn frps_install_script(
+    port: Option<u16>,
+    token: String,
+    dashboard_port: Option<u16>,
+) -> Result<String, String> {
     frp::frps_install_script(port.unwrap_or(7000), &token, dashboard_port.unwrap_or(7500))
 }
 

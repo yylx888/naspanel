@@ -82,7 +82,11 @@ async function stopTunnel() {
 /** frps 装在用户自己的服务器上，这里只给脚本文本 */
 async function copyFrpsScript() {
   try {
-    const text = await frpsInstallScript(store.tunnel.serverPort, store.tunnel.token || '换成你的token', store.tunnel.dashboardPort)
+    if (!store.tunnel.token || store.tunnel.token.trim().length < 16) {
+      ElMessage.warning('请先生成 frps 认证 token（至少 16 位），再复制安装脚本')
+      return
+    }
+    const text = await frpsInstallScript(store.tunnel.serverPort, store.tunnel.token, store.tunnel.dashboardPort)
     await navigator.clipboard.writeText(text)
     ElMessage.success('frps 安装脚本已复制，在你的服务器上执行即可')
   } catch (e) {

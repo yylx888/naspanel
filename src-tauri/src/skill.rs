@@ -599,14 +599,23 @@ mod tests {
 
 /// 从官方服务器下载 skill 包并解到本地缓存（首次运行用；不在客户端仓库里放包）
 /// 服务器需要提供 /skills/index.json 与 /skills/<brand>.tar.gz
-pub fn fetch_package(base_url: &str, brand: &str, cache_root: &Path) -> Result<PathBuf, String> {
+pub fn fetch_package(
+    base_url: &str,
+    brand: &str,
+    cache_root: &Path,
+    public_b64: &str,
+) -> Result<PathBuf, String> {
     if !valid_brand(brand) {
         return Err("品牌标识不合法".into());
     }
     let base = base_url.trim_end_matches('/');
 
-    // 1) 读清单，拿版本与 sha256
+    // 1) 读清单，验签后再信 sha256
     let index_text = http_get(&format!("{base}/skills/index.json"))?;
+    let sig_text = http_get(&format!("{base}/skills/index.json.sig"))?;
+    let sig = String::from_utf8_lossy(&sig_text).trim().to_string();
+    crate::repo_client::verify_b64(public_b64, &index_text, &sig)
+        .map_err(|e| format!("skill 清单签名校验失败：{e}"))?;
     let index: serde_json::Value =
         serde_json::from_slice(&index_text).map_err(|e| format!("skill 清单解析失败：{e}"))?;
     let meta = index
@@ -622,10 +631,32 @@ pub fn fetch_package(base_url: &str, brand: &str, cache_root: &Path) -> Result<P
         return Err("skill 清单里缺少 sha256".into());
     }
 
+    // version 来自远端清单，必须限制为单段安全名字（防路径穿越）
+    let version_safe = !version.is_empty()
+        && version.len() <= 64
+        && version != "."
+        && version != ".."
+        && version
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_');
+    if !version_safe {
+        return Err(format!("skill 版本号不合法：{version}"));
+    }
+
     // 2) 命中缓存就直接用
     let dir = cache_root.join(format!("{brand}-{version}"));
     if dir.join("SKILL.md").exists() && installed_version(&dir).is_some() {
         return Ok(dir);
+    }
+    // 删除前确认目标在缓存根内，且是这个品牌的包目录
+    if !dir.starts_with(cache_root)
+        || !dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.starts_with(&format!("{brand}-")))
+            .unwrap_or(false)
+    {
+        return Err("skill 缓存路径越界，已拒绝".into());
     }
     let _ = std::fs::remove_dir_all(&dir);
 

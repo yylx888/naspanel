@@ -189,7 +189,11 @@ pub fn remove_script() -> String {
 }
 
 /// frps 安装脚本（给用户在**自有服务器**上执行，我们不代跑）
-pub fn frps_install_script(port: u16, token: &str, dashboard_port: u16) -> String {
+pub fn frps_install_script(port: u16, token: &str, dashboard_port: u16) -> Result<String, String> {
+    let token = token.trim();
+    if token.is_empty() || token == "换成你的token" || token.len() < 16 {
+        return Err("frps 认证 token 未设置：请先生成至少 16 位的随机 token".into());
+    }
     // 配置走 base64 落盘：token 里有引号/反斜杠也不会破坏脚本
     let config = format!(
         "bindPort = {port}\nauth.token = {}\nwebServer.addr = \"127.0.0.1\"\nwebServer.port = {dashboard_port}\nwebServer.user = \"admin\"\nwebServer.password = {}\n",
@@ -197,7 +201,7 @@ pub fn frps_install_script(port: u16, token: &str, dashboard_port: u16) -> Strin
         q(token)
     );
     let b64 = crate::docker::base64_encode_pub(config.as_bytes());
-    format!(
+    Ok(format!(
         r#"# 在你自己的云服务器上执行（需要 docker）
 mkdir -p /opt/frp
 umask 077
@@ -205,11 +209,11 @@ printf '%s' '{b64}' | base64 -d > /opt/frp/frps.toml
 chmod 600 /opt/frp/frps.toml
 
 docker rm -f frps >/dev/null 2>&1 || true
-docker run -d --name frps --restart unless-stopped   -p {port}:{port} -p {dashboard_port}:{dashboard_port}   -v /opt/frp/frps.toml:/etc/frp/frps.toml:ro   snowdreamtech/frps:0.61.1
+docker run -d --name frps --restart unless-stopped   -p {port}:{port}   -v /opt/frp/frps.toml:/etc/frp/frps.toml:ro   snowdreamtech/frps:0.61.1
 
-echo "frps 已启动，管理面板 http://服务器IP:{dashboard_port}"
+echo "frps 已启动（管理面板仅容器内 127.0.0.1:{dashboard_port}，需 SSH 隧道访问）"
 "#
-    )
+    ))
 }
 
 #[cfg(test)]
@@ -326,10 +330,10 @@ mod tests {
 
     #[test]
     fn frps_script_contains_token_and_ports() {
-        let s = frps_install_script(7000, "secret", 7500);
+        let s = frps_install_script(7000, "0123456789abcdef", 7500).unwrap();
         assert!(s.contains("base64 -d > /opt/frp/frps.toml"), "{s}");
         assert!(s.contains("-p 7000:7000"), "{s}");
-        assert!(s.contains("-p 7500:7500"), "{s}");
+        assert!(!s.contains("7500:7500"), "面板端口不应对外发布：{s}");
         assert!(s.contains("snowdreamtech/frps"), "{s}");
     }
 }

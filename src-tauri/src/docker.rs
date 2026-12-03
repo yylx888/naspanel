@@ -269,7 +269,7 @@ pub fn remove_script(spec: &DeploySpec, keep_data: bool) -> Result<String, Strin
     }
     if !keep_data {
         s.push_str(&format!(
-            "TRASH=\"$(dirname '{}')/.trash\"\nmkdir -p \"$TRASH\"\n[ -d '{}' ] && mv '{}' \"$TRASH/{}-$(date +%Y%m%d%H%M%S)\"\necho 'data moved to trash'\n",
+            "TRASH=\"$(dirname '{}')/.trash\"\nmkdir -p \"$TRASH\"\n[ -d '{}' ] && mv '{}' \"$TRASH\"/'{}'-\"$(date +%Y%m%d%H%M%S)\"\necho 'data moved to trash'\n",
             shq(&spec.data_dir),
             shq(&spec.data_dir),
             shq(&spec.data_dir),
