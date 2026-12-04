@@ -43,6 +43,22 @@ export function repoAppToDef(a: RepoApp, iconBase = ''): AppDef {
     arch: (a.arch && a.arch.length ? a.arch : ['amd64', 'arm64']).filter(
       (x): x is 'amd64' | 'arm64' => x === 'amd64' || x === 'arm64',
     ),
+    containers: (() => {
+      const r = a.recipe as Recipe | undefined
+      const list = (r?.services ?? []).map((sv) => ({
+        name: sv.name,
+        image: sv.image,
+        ports: (sv.ports ?? []).map((p) => ({ host: p.host, container: p.container })),
+      }))
+      if (list.length) return list
+      return [
+        {
+          name: a.key,
+          image: a.image,
+          ports: (a.ports ?? []).map((p) => ({ host: p.host, container: p.container })),
+        },
+      ]
+    })(),
     verified: a.verified === true,
     origin: a.origin === 'community' ? 'community' : 'curated',
     ports: a.ports.map((p) => ({

@@ -24,6 +24,13 @@ const emit = defineEmits<{ (e: 'open', app: AppDef): void }>()
     <span class="np-pill" :class="{ 'np-pill--on': installed }">
       {{ installed ? '已部署' : '未部署' }}
     </span>
+    <span
+      v-if="app.containers && app.containers.length > 1"
+      class="sc__multi"
+      :title="app.containers.map((c) => `${c.name}: ${c.ports.map((p) => p.container).join(',') || '无端口'}`).join(' | ')"
+    >
+      含 {{ app.containers.length }} 个容器
+    </span>
     <span v-if="app.tier === 'plus'" class="sc__plus">PLUS</span>
     <span v-else-if="app.origin === 'community' && !app.verified" class="sc__flag">社区模板</span>
     <span v-else-if="app.verified" class="sc__flag sc__flag--ok">已验证</span>
@@ -96,6 +103,20 @@ const emit = defineEmits<{ (e: 'open', app: AppDef): void }>()
 .np-pill {
   margin-top: 6px;
 }
+.sc__multi {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 2;
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 999px;
+  color: var(--np-text-2);
+  background: var(--np-fill-2);
+  border: 1px solid var(--np-line);
+}
+
 .sc__plus {
   position: absolute;
   top: 8px;

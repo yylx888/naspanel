@@ -292,6 +292,23 @@ function install() {
             </div>
 
             <template v-if="app.env.length">
+              <div
+                v-if="app.containers && app.containers.length > 1"
+                class="d__label"
+                style="margin-top: 16px"
+              >
+                包含容器（{{ app.containers.length }} 个）
+              </div>
+              <div v-if="app.containers && app.containers.length > 1" class="d__containers">
+                <div v-for="c in app.containers" :key="c.name" class="d__container">
+                  <span class="d__container-name">{{ c.name }}</span>
+                  <span class="d__container-img">{{ c.image }}</span>
+                  <span class="d__container-ports">
+                    {{ c.ports.length ? c.ports.map((p) => `${p.host}→${p.container}`).join('，') : '无端口' }}
+                  </span>
+                </div>
+              </div>
+
               <div class="d__label" style="margin-top: 16px">参数</div>
               <div class="d__envs">
                 <div v-for="e in app.env" :key="e.key" class="d__env">
@@ -500,6 +517,42 @@ function install() {
 .d__file-hint {
   font-size: 11px;
   color: var(--np-text-3);
+}
+
+.d__containers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.d__container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--np-fill-2);
+  font-size: 12px;
+}
+
+.d__container-name {
+  color: var(--np-text);
+  font-weight: 600;
+  min-width: 64px;
+}
+
+.d__container-img {
+  color: var(--np-text-2);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.d__container-ports {
+  color: var(--np-text-3);
+  font-variant-numeric: tabular-nums;
 }
 
 .d__req {
