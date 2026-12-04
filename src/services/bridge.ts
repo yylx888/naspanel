@@ -115,6 +115,7 @@ export interface PackageSpec {
   primaryContainer: string
   configs: { path: string; content: string }[]
   composeTemplate: string
+  substitutions: Record<string, string>
 }
 
 export interface RemoteContainer {
@@ -234,7 +235,8 @@ export function buildSpec(
       services,
       primaryContainer,
       configs: recipe.configs ?? [],
-      composeTemplate: (recipe.compose ?? '').replaceAll('{{HOST_PORT}}', String(opts.hostPort)), 
+      composeTemplate: (recipe.compose ?? '').replaceAll('{{HOST_PORT}}', String(opts.hostPort)),
+      substitutions: { ...env }, 
     },
   }
 }

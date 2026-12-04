@@ -114,6 +114,9 @@ pub struct DeploySpec {
     /// 模板自带完整 compose（支持宿主设备/套接字挂载）；非空时直接使用它
     #[serde(default)]
     pub compose_template: String,
+    /// 占位符替换：{{KEY}} → 值（来自安装弹窗里用户填的参数）
+    #[serde(default)]
+    pub substitutions: std::collections::BTreeMap<String, String>,
 }
 
 fn default_instance() -> String {
