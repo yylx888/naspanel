@@ -1,6 +1,6 @@
 [package]
 name = "naspanel"
-version = "0.2.5"
+version = "0.2.6"
 description = "NasPanel - Windows desktop client for Docker apps on your NAS"
 edition = "2021"
 rust-version = "1.77"

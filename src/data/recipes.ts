@@ -19,6 +19,8 @@ export interface RecipeService {
   dependsOn?: string[]
   /** 以指定用户运行（如 "0:0"） */
   user?: string
+  /** 覆盖镜像 CMD */
+  command?: string[]
 }
 
 export interface Recipe {
