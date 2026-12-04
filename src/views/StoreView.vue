@@ -17,6 +17,7 @@ onMounted(() => {
 })
 const category = ref('全部')
 const sort = ref<'default' | 'name'>('default')
+const onlyVerified = ref(localStorage.getItem('np-only-verified') === '1')
 const drawer = ref(false)
 const current = ref<AppDef | null>(null)
 
@@ -30,7 +31,8 @@ const list = computed(() => {
     const byArch = !store.nasArch || (a.arch.length ? a.arch.includes(store.nasArch) : store.nasArch === 'amd64')
     const byCat = category.value === '全部' || a.category === category.value
     const byKw = !kw || a.name.toLowerCase().includes(kw) || a.summary.includes(kw)
-    return byArch && byCat && byKw
+    const byVerified = !onlyVerified.value || a.verified === true
+    return byArch && byCat && byKw && byVerified
   })
   if (sort.value === 'name') arr.sort((a, b) => a.name.localeCompare(b.name))
   return arr
@@ -38,8 +40,10 @@ const list = computed(() => {
 
 const visible = computed(() => list.value.slice(0, shown.value))
 
+watch(onlyVerified, (v) => localStorage.setItem('np-only-verified', v ? '1' : '0'))
+
 watch(
-  [category, () => store.keyword, sort],
+  [category, () => store.keyword, sort, onlyVerified],
   () => {
     shown.value = PAGE_SIZE
   },
@@ -107,6 +111,10 @@ async function syncTemplates() {
         </button>
       </div>
       <div class="filter__right">
+        <label class="verified-toggle">
+          <el-switch v-model="onlyVerified" size="small" />
+          <span>仅看已验证</span>
+        </label>
         <span v-if="store.repo.version" class="filter__count">
           仓库 {{ store.repo.version }} · {{ store.repo.total }} 个模板
         </span>
@@ -188,6 +196,15 @@ async function syncTemplates() {
   border-color: var(--np-primary-line);
   box-shadow: 0 0 14px rgba(59, 130, 246, 0.16);
 }
+.verified-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--np-text-2);
+  cursor: pointer;
+}
+
 .filter__right {
   display: flex;
   align-items: center;
