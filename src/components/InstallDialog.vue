@@ -169,10 +169,22 @@ async function doCheck() {
   }
 }
 
+function fileLimitKb(key: string): number {
+  const e = (props.app?.env ?? []).find((x) => x.key === key)
+  return e?.fileMaxKb ?? 1024
+}
+
 function onPickFile(key: string, ev: Event) {
   const input = ev.target as HTMLInputElement
   const f = input.files?.[0]
   if (!f) return
+  const limit = fileLimitKb(key)
+  if (f.size > limit * 1024) {
+    ElMessage.error(`文件超过 ${limit}KB 限制，请先压缩或裁剪`)
+    input.value = ''
+    form.files[key] = ''
+    return
+  }
   const reader = new FileReader()
   reader.onload = () => {
     form.files[key] = String(reader.result ?? '')
@@ -286,12 +298,17 @@ function install() {
                   <span class="d__env-key">
                     {{ e.label }}<span v-if="e.required" class="d__req">*</span>
                   </span>
-                  <input
-                    v-if="e.file"
-                    type="file"
-                    class="d__file"
-                    @change="onPickFile(e.key, $event)"
-                  />
+                  <div v-if="e.file" class="d__file-wrap">
+                    <input
+                      type="file"
+                      class="d__file"
+                      :accept="e.accept || undefined"
+                      @change="onPickFile(e.key, $event)"
+                    />
+                    <span class="d__file-hint">
+                      ≤ {{ e.fileMaxKb ?? 1024 }}KB{{ e.accept ? `，支持 ${e.accept}` : '' }}
+                    </span>
+                  </div>
                   <el-input
                     v-else
                     v-model="form.env[e.key]"
@@ -467,10 +484,22 @@ function install() {
   color: var(--np-text-2);
   margin-bottom: 8px;
 }
+.d__file-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 220px;
+}
+
 .d__file {
   font-size: 12px;
   color: var(--np-text-2);
-  max-width: 190px;
+  max-width: 220px;
+}
+
+.d__file-hint {
+  font-size: 11px;
+  color: var(--np-text-3);
 }
 
 .d__req {

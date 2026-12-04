@@ -20,6 +20,10 @@ export interface EnvDef {
   /** 该参数是文件：安装时选择本地文件并上传到 uploadPath */
   file?: boolean
   uploadPath?: string
+  /** 上传文件大小上限（KB），默认 1024 */
+  fileMaxKb?: number
+  /** 允许的扩展名提示，如 ".jsonl,.json" */
+  accept?: string
   /** 需要客户端生成的值，目前支持 base64-32 */
   generate?: string
 }
