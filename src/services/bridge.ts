@@ -557,6 +557,7 @@ export interface RepoApp {
   arch?: string[]
   verified?: boolean
   origin?: string
+  score?: number
   /** 服务器下发的多容器部署配方 */
   recipe?: unknown
 }

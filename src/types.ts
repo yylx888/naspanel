@@ -43,6 +43,8 @@ export interface AppDef {
   iconText: string
   /** 模板官方图标 URL（仓库 /icons/<key>.png）；加载失败回退首字母 */
   icon?: string
+  /** 热度分（0-100，服务端按 stars/活跃度/官网/维护综合计算，每周更新） */
+  score?: number
   /** 多容器模板：包含哪些容器、各自端口 */
   containers?: { name: string; image: string; ports: { host: number; container: number }[] }[]
   /** 社区导入的模板：未验证时标记「社区模板」 */

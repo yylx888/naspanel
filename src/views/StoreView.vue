@@ -16,7 +16,7 @@ onMounted(() => {
   void store.loadCatalog()
 })
 const category = ref('全部')
-const sort = ref<'default' | 'name'>('default')
+const sort = ref<'default' | 'name' | 'score'>('score')
 const onlyVerified = ref(localStorage.getItem('np-only-verified') === '1')
 const drawer = ref(false)
 const current = ref<AppDef | null>(null)
@@ -35,6 +35,7 @@ const list = computed(() => {
     return byArch && byCat && byKw && byVerified
   })
   if (sort.value === 'name') arr.sort((a, b) => a.name.localeCompare(b.name))
+  if (sort.value === 'score') arr.sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
   return arr
 })
 
@@ -121,6 +122,7 @@ async function syncTemplates() {
         <span v-else class="filter__count">{{ list.length }} 个</span>
         <el-button size="small" :loading="syncing" @click="syncTemplates">同步模板</el-button>
         <el-select v-model="sort" size="small" style="width: 108px">
+          <el-option label="热度排行" value="score" />
           <el-option label="默认排序" value="default" />
           <el-option label="按名称" value="name" />
         </el-select>

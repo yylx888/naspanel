@@ -368,6 +368,9 @@ pub struct RepoHealth {
 pub struct RepoApp {
     pub key: String,
     pub name: String,
+    /// 热度分（0-100）
+    #[serde(default)]
+    pub score: i64,
     #[serde(default)]
     pub category: String,
     #[serde(default)]
@@ -501,6 +504,7 @@ pub fn parse_meta(key: &str, manifest: &Item, raw: &str) -> Result<RepoApp, Stri
 
     Ok(RepoApp {
         key: key.to_string(),
+        score: v.get("score").and_then(|x| x.as_i64()).unwrap_or(0),
         name: if get_str("name").is_empty() {
             key.to_string()
         } else {

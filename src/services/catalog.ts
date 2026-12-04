@@ -60,6 +60,7 @@ export function repoAppToDef(a: RepoApp, iconBase = ''): AppDef {
       ]
     })(),
     verified: a.verified === true,
+    score: a.score ?? 0,
     origin: a.origin === 'community' ? 'community' : 'curated',
     ports: a.ports.map((p) => ({
       name: p.name || 'web',

@@ -20,7 +20,10 @@ const emit = defineEmits<{ (e: 'open', app: AppDef): void }>()
     <span class="sc__glow" :style="{ background: app.color }" />
     <AppIcon :text="app.iconText" :color="app.color" :size="48" :src="app.icon" class="sc__icon" />
     <div class="sc__name">{{ app.name }}</div>
-    <div class="sc__meta">{{ app.category }}{{ app.version ? ` · v${app.version}` : '' }}</div>
+    <div class="sc__meta">
+      {{ app.category }}{{ app.version ? ` · v${app.version}` : '' }}
+      <span v-if="(app.score ?? 0) > 0" class="sc__score">热度 {{ app.score }}</span>
+    </div>
     <span class="np-pill" :class="{ 'np-pill--on': installed }">
       {{ installed ? '已部署' : '未部署' }}
     </span>
@@ -103,6 +106,12 @@ const emit = defineEmits<{ (e: 'open', app: AppDef): void }>()
 .np-pill {
   margin-top: 6px;
 }
+.sc__score {
+  margin-left: 4px;
+  font-size: 10px;
+  color: var(--np-text-3);
+}
+
 .sc__multi {
   position: absolute;
   left: 8px;
