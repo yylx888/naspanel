@@ -170,6 +170,26 @@ pub fn prepare_script(spec: &DeploySpec) -> Result<String, String> {
 }
 
 /// 安装第 2 步：逐个拉镜像（前端按行显示进度）
+/// 自建镜像加速：Docker Hub 镜像优先走服务端缓存仓库，失败再回退官方源
+const HUB_MIRROR: &str = "naspanel.online:8443";
+
+/// 把 Docker Hub 镜像名映射到加速仓库；ghcr/quay/lscr 等保持原样
+pub fn mirror_ref(img: &str) -> Option<String> {
+    let path = img.strip_prefix("docker.io/").unwrap_or(img);
+    // 带命名空间时，首段若是域名/端口（ghcr.io、127.0.0.1:5000）则不是 Docker Hub
+    if let Some((first, _)) = path.split_once('/') {
+        if first.contains('.') || first.contains(':') {
+            return None;
+        }
+    }
+    let path = if path.contains('/') {
+        path.to_string()
+    } else {
+        format!("library/{path}")
+    };
+    Some(format!("{HUB_MIRROR}/{path}"))
+}
+
 pub fn pull_command(spec: &DeploySpec) -> Result<String, String> {
     let mut s = String::new();
     for img in spec.images() {
@@ -178,7 +198,15 @@ pub fn pull_command(spec: &DeploySpec) -> Result<String, String> {
         }
         let q = shq(&img);
         s.push_str(&format!("printf '==> 拉取 %s\\n' {q}\n"));
-        s.push_str(&format!("docker pull '{q}'\n"));
+        match mirror_ref(&img) {
+            Some(m) => {
+                let mq = shq(&m);
+                s.push_str(&format!(
+                    "if docker pull '{mq}'; then docker tag '{mq}' '{q}'; else docker pull '{q}'; fi\n"
+                ));
+            }
+            None => s.push_str(&format!("docker pull '{q}'\n")),
+        }
     }
     Ok(s)
 }
@@ -463,20 +491,41 @@ mod tests {
     #[test]
     fn pull_command_covers_every_image_once() {
         let cmd = pull_command(&multi()).unwrap();
+        // ghcr 保持原样
         assert!(
             cmd.contains("docker pull 'ghcr.io/immich-app/immich-server:v1.119.0'"),
             "{cmd}"
         );
-        assert!(cmd.contains("printf '==> 拉取 %s\\n'"), "{cmd}");
+        // Docker Hub 镜像优先走自建加速仓库，并保留官方源回退
+        assert!(
+            cmd.contains("docker pull 'naspanel.online:8443/tensorchord/pgvecto-rs:pg14-v0.2.0'"),
+            "{cmd}"
+        );
+        assert!(cmd.contains("docker tag 'naspanel.online:8443/tensorchord/pgvecto-rs:pg14-v0.2.0' 'docker.io/tensorchord/pgvecto-rs:pg14-v0.2.0'"), "{cmd}");
         assert!(
             cmd.contains("docker pull 'docker.io/tensorchord/pgvecto-rs:pg14-v0.2.0'"),
             "{cmd}"
         );
         assert!(
-            cmd.contains("docker pull 'docker.io/redis:6.2-alpine'"),
+            cmd.contains("docker pull 'naspanel.online:8443/library/redis:6.2-alpine'"),
             "{cmd}"
         );
-        assert_eq!(cmd.matches("docker pull").count(), 3);
+        assert_eq!(cmd.matches("printf '==> 拉取 %s\\n'").count(), 3);
+    }
+
+    #[test]
+    fn mirror_ref_only_maps_docker_hub() {
+        assert_eq!(
+            mirror_ref("redis:7-alpine").as_deref(),
+            Some("naspanel.online:8443/library/redis:7-alpine")
+        );
+        assert_eq!(
+            mirror_ref("docker.io/postgres:16-alpine").as_deref(),
+            Some("naspanel.online:8443/library/postgres:16-alpine")
+        );
+        assert_eq!(mirror_ref("ghcr.io/gethomepage/homepage:latest"), None);
+        assert_eq!(mirror_ref("lscr.io/linuxserver/jellyfin:latest"), None);
+        assert_eq!(mirror_ref("127.0.0.1:5000/foo/bar:1"), None);
     }
 
     #[test]
