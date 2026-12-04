@@ -382,6 +382,9 @@ pub struct RepoApp {
     pub health: Option<RepoHealth>,
     #[serde(default)]
     pub docs: String,
+    /// 多容器部署配方（原样透传给前端）
+    #[serde(default)]
+    pub recipe: Option<serde_json::Value>,
 }
 
 /// 从缓存里的 meta.json 拼出模板定义；字段缺失一律给安全默认值
@@ -482,6 +485,8 @@ pub fn parse_meta(key: &str, manifest: &Item, raw: &str) -> Result<RepoApp, Stri
         start_period: h.get("timeout").and_then(|x| x.as_u64()).unwrap_or(60) as u32,
     });
 
+    let recipe = v.get("recipe").cloned();
+
     Ok(RepoApp {
         key: key.to_string(),
         name: if get_str("name").is_empty() {
@@ -507,6 +512,7 @@ pub fn parse_meta(key: &str, manifest: &Item, raw: &str) -> Result<RepoApp, Stri
         env,
         health,
         docs: get_str("docs"),
+        recipe,
     })
 }
 

@@ -525,6 +525,8 @@ export interface RepoApp {
   arch?: string[]
   verified?: boolean
   origin?: string
+  /** 服务器下发的多容器部署配方 */
+  recipe?: unknown
 }
 
 export async function assetBase(): Promise<string> {

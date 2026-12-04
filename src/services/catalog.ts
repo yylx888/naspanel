@@ -65,6 +65,6 @@ export function repoAppToDef(a: RepoApp, iconBase = ''): AppDef {
     iconText: (a.name || a.key).slice(0, 1),
     icon: iconBase ? `${iconBase.replace(/\/$/, '')}/icons/${a.key}.png` : undefined,
     color: colorOf(a.key),
-    recipe,
+    recipe: (a.recipe as Recipe) || recipe,
   }
 }
