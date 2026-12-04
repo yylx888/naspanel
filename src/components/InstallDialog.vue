@@ -130,6 +130,9 @@ const dockerOk = computed(
 )
 const portOk = computed(() => !!form.hostPort && !remoteTaken.value.includes(form.hostPort))
 const allOk = computed(() => diskOk.value && memOk.value && archOk.value && dockerOk.value && portOk.value)
+const requiredMissing = computed(() =>
+  (props.app?.env ?? []).filter((e) => e.required && !String(form.env[e.key] ?? '').trim()),
+)
 const gated = computed(() => props.app?.tier === 'plus' && !store.isPlus)
 
 async function runProbe() {
@@ -167,6 +170,10 @@ function install() {
   if (!props.app) return
   if (!allOk.value) {
     ElMessage.warning('安装前检查未通过，请先处理红色项')
+    return
+  }
+  if (requiredMissing.value.length) {
+    ElMessage.warning(`请先填写必填参数：${requiredMissing.value.map((e) => e.label).join('、')}`)
     return
   }
   store.install(props.app, { hostPort: form.hostPort, dataRoot: form.dataRoot, env: { ...form.env } })
@@ -254,8 +261,15 @@ function install() {
               <div class="d__label" style="margin-top: 16px">参数</div>
               <div class="d__envs">
                 <div v-for="e in app.env" :key="e.key" class="d__env">
-                  <span class="d__env-key">{{ e.label }}</span>
-                  <el-input v-model="form.env[e.key]" size="small" style="max-width: 190px" />
+                  <span class="d__env-key">
+                    {{ e.label }}<span v-if="e.required" class="d__req">*</span>
+                  </span>
+                  <el-input
+                    v-model="form.env[e.key]"
+                    size="small"
+                    style="max-width: 190px"
+                    :placeholder="e.required ? '必填' : ''"
+                  />
                 </div>
               </div>
             </template>
@@ -424,6 +438,11 @@ function install() {
   color: var(--np-text-2);
   margin-bottom: 8px;
 }
+.d__req {
+  color: var(--np-danger);
+  margin-left: 2px;
+}
+
 .d__check-row {
   display: flex;
   align-items: center;

@@ -15,6 +15,8 @@ export interface EnvDef {
   label: string
   value: string
   secret?: boolean
+  /** 官方要求必填；为空时禁止安装 */
+  required?: boolean
   /** 需要客户端生成的值，目前支持 base64-32 */
   generate?: string
 }
