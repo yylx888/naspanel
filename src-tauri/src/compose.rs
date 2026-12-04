@@ -347,6 +347,7 @@ mod tests {
             }],
             primary_container: "naspanel-jellyfin".into(),
             configs: vec![],
+            compose_template: String::new(),
         }
     }
 

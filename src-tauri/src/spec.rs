@@ -111,6 +111,9 @@ pub struct DeploySpec {
     /// 安装前写入的配置文件（相对数据目录）
     #[serde(default)]
     pub configs: Vec<ConfigFile>,
+    /// 模板自带完整 compose（支持宿主设备/套接字挂载）；非空时直接使用它
+    #[serde(default)]
+    pub compose_template: String,
 }
 
 fn default_instance() -> String {
@@ -122,6 +125,16 @@ fn default_compose() -> String {
 }
 
 impl DeploySpec {
+    /// 模板 compose 里的宿主端口（取主服务第一个端口，未配置用 0）
+    pub fn ports_host_port(&self) -> String {
+        self.services
+            .iter()
+            .flat_map(|s| s.ports.iter())
+            .next()
+            .map(|p| p.host.to_string())
+            .unwrap_or_else(|| "0".to_string())
+    }
+
     pub fn restart_policy(&self) -> &'static str {
         "unless-stopped"
     }

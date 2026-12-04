@@ -35,6 +35,8 @@ export interface Recipe {
   primaryService?: string
   /** 安装前写入的配置文件（相对数据目录） */
   configs?: { path: string; content: string }[]
+  /** 模板自带完整 compose（支持设备/套接字挂载），支持 {{DATA_ROOT}} / {{HOST_PORT}} 占位 */
+  compose?: string
 }
 
 export const RECIPES: Record<string, Recipe> = {

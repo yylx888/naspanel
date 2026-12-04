@@ -160,6 +160,17 @@ pub fn prepare_script(spec: &DeploySpec) -> Result<String, String> {
         script.push_str(&format!("mkdir -p '{}'\n", shq(d)));
     }
     script.push_str(&format!("mkdir -p '{}'\n", shq(&spec.data_dir)));
+    if !spec.compose_template.trim().is_empty() {
+        let rendered = spec
+            .compose_template
+            .replace("{{DATA_ROOT}}", &spec.data_dir);
+        script.push_str(&write_file_script(&compose_path, &rendered));
+        script.push_str(&format!(
+            "chown -R 1000:1000 '{}' 2>/dev/null || true\n",
+            shq(&spec.data_dir)
+        ));
+        return Ok(script);
+    }
     for cfg in &spec.configs {
         let rel = cfg.path.trim_start_matches('/');
         if rel.is_empty() || rel.split('/').any(|c| c == "..") {
@@ -437,6 +448,7 @@ mod tests {
             services: vec![s],
             primary_container: "naspanel-jellyfin".into(),
             configs: vec![],
+            compose_template: String::new(),
         }
     }
 
