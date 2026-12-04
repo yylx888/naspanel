@@ -95,6 +95,8 @@ export interface PackageService {
   env: Record<string, string>
   health?: PackageHealth
   dependsOn: string[]
+  /** 以指定用户运行（如 "0:0"），留空用镜像默认 */
+  user?: string
 }
 
 export interface PackageSpec {
@@ -175,6 +177,7 @@ export function buildSpec(
         env: Object.fromEntries(Object.entries(s.env ?? {}).map(([k, v]) => [k, resolve(v)])),
         health: health(s.health),
         dependsOn: s.dependsOn ?? [],
+        user: s.user ?? '', 
       }
     })
     primaryContainer = `naspanel-${app.key}-${

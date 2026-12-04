@@ -393,6 +393,7 @@ mod tests {
             health: None,
             depends_on: vec![],
             command: None,
+            user: String::new(),
         }
     }
 

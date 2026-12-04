@@ -91,6 +91,9 @@ fn render_service(out: &mut String, spec: &DeploySpec, svc: &ServiceSpec) -> Res
             return Err(format!("环境变量名不合法：{k}"));
         }
     }
+    if !svc.user.is_empty() && !svc.user.chars().all(|c| c.is_ascii_digit() || c == ':') {
+        return Err(format!("user 不合法：{}", svc.user));
+    }
     if has_control(&svc.image) {
         return Err("镜像名含控制字符".into());
     }
@@ -124,6 +127,9 @@ fn render_service(out: &mut String, spec: &DeploySpec, svc: &ServiceSpec) -> Res
     }
     out.push_str(&format!("  {}:\n", svc.name));
     out.push_str(&format!("    image: {}\n", scalar(&svc.image)));
+    if !svc.user.is_empty() {
+        out.push_str(&format!("    user: \"{}\"\n", svc.user));
+    }
     if !svc.container_name.is_empty() {
         out.push_str(&format!(
             "    container_name: {}\n",
@@ -329,6 +335,7 @@ mod tests {
                 }),
                 depends_on: vec![],
                 command: None,
+                user: String::new(),
             }],
             primary_container: "naspanel-jellyfin".into(),
         }
@@ -364,6 +371,7 @@ mod tests {
                 }),
                 depends_on: vec!["database".into(), "redis".into()],
                 command: None,
+                user: String::new(),
             },
             ServiceSpec {
                 name: "database".into(),
@@ -379,6 +387,7 @@ mod tests {
                 health: None,
                 depends_on: vec![],
                 command: None,
+                user: String::new(),
             },
             ServiceSpec {
                 name: "redis".into(),
@@ -390,9 +399,18 @@ mod tests {
                 health: None,
                 depends_on: vec![],
                 command: None,
+                user: String::new(),
             },
         ];
         s
+    }
+
+    #[test]
+    fn renders_user_override() {
+        let mut sp = single();
+        sp.services[0].user = "0:0".into();
+        let out = render(&sp).unwrap();
+        assert!(out.contains("user: \"0:0\""), "{out}");
     }
 
     #[test]
@@ -467,6 +485,7 @@ mod tests {
             health: None,
             depends_on: vec![],
             command: None,
+            user: String::new(),
         });
         assert_eq!(s.images().len(), 3);
     }

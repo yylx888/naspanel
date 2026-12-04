@@ -17,6 +17,8 @@ export interface RecipeService {
   env?: Record<string, string>
   health?: { path?: string; port: number; startPeriod?: number }
   dependsOn?: string[]
+  /** 以指定用户运行（如 "0:0"） */
+  user?: string
 }
 
 export interface Recipe {

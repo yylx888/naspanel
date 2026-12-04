@@ -70,6 +70,9 @@ pub struct ServiceSpec {
     /// 覆盖镜像的 command
     #[serde(default)]
     pub command: Option<Vec<String>>,
+    /// 以指定用户运行（如 "0:0"），留空用镜像默认
+    #[serde(default)]
+    pub user: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
