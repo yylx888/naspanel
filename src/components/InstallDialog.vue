@@ -26,7 +26,7 @@ const probing = ref(false)
 const probeError = ref('')
 
 const tab = ref<'install' | 'docs'>('install')
-const form = reactive({ dataRoot: '', hostPort: 0, env: {} as Record<string, string> })
+const form = reactive({ dataRoot: '', hostPort: 0, env: {} as Record<string, string>, files: {} as Record<string, string> })
 const checking = ref(false)
 const checked = ref(false)
 const portNotice = ref('')
@@ -86,6 +86,7 @@ watch(
     form.env = Object.fromEntries(
       app.env.map((e) => [e.key, !e.value && e.generate ? genSecret(e.generate) : e.value]),
     )
+    form.files = {}
     checked.value = false
     void runProbe().then(() => refreshPorts())
   },
@@ -131,7 +132,9 @@ const dockerOk = computed(
 const portOk = computed(() => !!form.hostPort && !remoteTaken.value.includes(form.hostPort))
 const allOk = computed(() => diskOk.value && memOk.value && archOk.value && dockerOk.value && portOk.value)
 const requiredMissing = computed(() =>
-  (props.app?.env ?? []).filter((e) => e.required && !String(form.env[e.key] ?? '').trim()),
+  (props.app?.env ?? []).filter((e) =>
+    e.required ? !(e.file ? form.files[e.key] : String(form.env[e.key] ?? '').trim()) : false,
+  ),
 )
 const gated = computed(() => props.app?.tier === 'plus' && !store.isPlus)
 
@@ -166,6 +169,17 @@ async function doCheck() {
   }
 }
 
+function onPickFile(key: string, ev: Event) {
+  const input = ev.target as HTMLInputElement
+  const f = input.files?.[0]
+  if (!f) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    form.files[key] = String(reader.result ?? '')
+  }
+  reader.readAsText(f)
+}
+
 function install() {
   if (!props.app) return
   if (!allOk.value) {
@@ -176,7 +190,15 @@ function install() {
     ElMessage.warning(`请先填写必填参数：${requiredMissing.value.map((e) => e.label).join('、')}`)
     return
   }
-  store.install(props.app, { hostPort: form.hostPort, dataRoot: form.dataRoot, env: { ...form.env } })
+  const files = (props.app.env ?? [])
+    .filter((e) => e.file && e.uploadPath && form.files[e.key])
+    .map((e) => ({ path: e.uploadPath as string, content: form.files[e.key] }))
+  store.install(props.app, {
+    hostPort: form.hostPort,
+    dataRoot: form.dataRoot,
+    env: { ...form.env },
+    files,
+  })
   emit('installed', props.app)
   open.value = false
 }
@@ -264,7 +286,14 @@ function install() {
                   <span class="d__env-key">
                     {{ e.label }}<span v-if="e.required" class="d__req">*</span>
                   </span>
+                  <input
+                    v-if="e.file"
+                    type="file"
+                    class="d__file"
+                    @change="onPickFile(e.key, $event)"
+                  />
                   <el-input
+                    v-else
                     v-model="form.env[e.key]"
                     size="small"
                     style="max-width: 190px"
@@ -438,6 +467,12 @@ function install() {
   color: var(--np-text-2);
   margin-bottom: 8px;
 }
+.d__file {
+  font-size: 12px;
+  color: var(--np-text-2);
+  max-width: 190px;
+}
+
 .d__req {
   color: var(--np-danger);
   margin-left: 2px;

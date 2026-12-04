@@ -344,7 +344,15 @@ export const usePanelStore = defineStore('panel', {
     },
 
     /** 安装：真实模式走 compose 部署，浏览器里走模拟 */
-    install(app: AppDef, opts: { hostPort: number; dataRoot: string; env: Record<string, string> }) {
+    install(
+      app: AppDef,
+      opts: {
+        hostPort: number
+        dataRoot: string
+        env: Record<string, string>
+        files?: { path: string; content: string }[]
+      },
+    ) {
       if (isDesktop()) {
         const built = buildSpec(app, { ...opts, composeMode: this.composeMode })
         this.runRealTask(`安装 ${app.name}`, `端口 ${opts.hostPort} · ${opts.dataRoot}`, async (push, taskId) => {

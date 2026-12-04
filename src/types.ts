@@ -17,6 +17,9 @@ export interface EnvDef {
   secret?: boolean
   /** 官方要求必填；为空时禁止安装 */
   required?: boolean
+  /** 该参数是文件：安装时选择本地文件并上传到 uploadPath */
+  file?: boolean
+  uploadPath?: string
   /** 需要客户端生成的值，目前支持 base64-32 */
   generate?: string
 }

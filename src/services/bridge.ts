@@ -141,7 +141,13 @@ export interface ExecOut {
  */
 export function buildSpec(
   app: AppDef,
-  opts: { hostPort: number; dataRoot: string; env: Record<string, string>; composeMode: string },
+  opts: {
+    hostPort: number
+    dataRoot: string
+    env: Record<string, string>
+    composeMode: string
+    files?: { path: string; content: string }[]
+  },
 ): { spec?: PackageSpec; error?: string } {
   const recipe = app.recipe ?? RECIPES[app.key]
   if (!recipe) return { error: `模板 ${app.name} 缺少部署配方，暂不能安装` }
@@ -234,7 +240,7 @@ export function buildSpec(
       createDirs,
       services,
       primaryContainer,
-      configs: recipe.configs ?? [],
+      configs: [...(recipe.configs ?? []), ...(opts.files ?? [])],
       composeTemplate: (recipe.compose ?? '').replaceAll('{{HOST_PORT}}', String(opts.hostPort)),
       substitutions: { ...env }, 
     },
