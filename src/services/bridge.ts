@@ -113,6 +113,7 @@ export interface PackageSpec {
   createDirs: string[]
   services: PackageService[]
   primaryContainer: string
+  configs: { path: string; content: string }[]
 }
 
 export interface RemoteContainer {
@@ -231,6 +232,7 @@ export function buildSpec(
       createDirs,
       services,
       primaryContainer,
+      configs: recipe.configs ?? [],
     },
   }
 }

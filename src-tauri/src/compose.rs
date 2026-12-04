@@ -346,6 +346,7 @@ mod tests {
                 user: String::new(),
             }],
             primary_container: "naspanel-jellyfin".into(),
+            configs: vec![],
         }
     }
 

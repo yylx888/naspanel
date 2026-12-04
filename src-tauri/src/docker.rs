@@ -160,6 +160,14 @@ pub fn prepare_script(spec: &DeploySpec) -> Result<String, String> {
         script.push_str(&format!("mkdir -p '{}'\n", shq(d)));
     }
     script.push_str(&format!("mkdir -p '{}'\n", shq(&spec.data_dir)));
+    for cfg in &spec.configs {
+        let rel = cfg.path.trim_start_matches('/');
+        if rel.is_empty() || rel.split('/').any(|c| c == "..") {
+            return Err(format!("配置文件路径不合法：{}", cfg.path));
+        }
+        let full = format!("{}/{}", spec.data_dir.trim_end_matches('/'), rel);
+        script.push_str(&write_file_script(&full, &cfg.content));
+    }
     // 非 root 运行的应用（如 2fauth 的 www-data）需要写权限；root 容器不受影响
     script.push_str(&format!(
         "chown -R 1000:1000 '{}' 2>/dev/null || true\n",
@@ -428,6 +436,7 @@ mod tests {
             create_dirs: vec!["/data/docker/jellyfin".into()],
             services: vec![s],
             primary_container: "naspanel-jellyfin".into(),
+            configs: vec![],
         }
     }
 

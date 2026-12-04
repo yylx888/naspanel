@@ -33,6 +33,8 @@ export interface Recipe {
   services?: RecipeService[]
   /** 多容器时的主服务名 */
   primaryService?: string
+  /** 安装前写入的配置文件（相对数据目录） */
+  configs?: { path: string; content: string }[]
 }
 
 export const RECIPES: Record<string, Recipe> = {

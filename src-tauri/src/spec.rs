@@ -78,6 +78,14 @@ pub struct ServiceSpec {
     pub user: String,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigFile {
+    /// 相对数据目录的路径，如 config/glance.yml
+    pub path: String,
+    pub content: String,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeploySpec {
@@ -100,6 +108,9 @@ pub struct DeploySpec {
     /// 等健康检查时盯哪个容器（一般是主服务）
     #[serde(default)]
     pub primary_container: String,
+    /// 安装前写入的配置文件（相对数据目录）
+    #[serde(default)]
+    pub configs: Vec<ConfigFile>,
 }
 
 fn default_instance() -> String {
