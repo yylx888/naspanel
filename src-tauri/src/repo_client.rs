@@ -354,6 +354,9 @@ pub struct RepoHealth {
     pub port: u16,
     #[serde(default)]
     pub start_period: u32,
+    /// 健康检查协议（http/https），空为 http
+    #[serde(default)]
+    pub scheme: String,
 }
 
 /// 仓库里的一行模板（meta.json + manifest 元信息合并后的结果）
@@ -483,6 +486,11 @@ pub fn parse_meta(key: &str, manifest: &Item, raw: &str) -> Result<RepoApp, Stri
             .to_string(),
         port: h.get("port").and_then(|x| x.as_u64()).unwrap_or(0) as u16,
         start_period: h.get("timeout").and_then(|x| x.as_u64()).unwrap_or(60) as u32,
+        scheme: h
+            .get("scheme")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
     });
 
     let recipe = v.get("recipe").cloned();

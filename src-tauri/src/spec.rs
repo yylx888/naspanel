@@ -41,6 +41,9 @@ pub struct HealthSpec {
     pub port: u16,
     #[serde(default = "default_start_period")]
     pub start_period: u32,
+    /// 健康检查协议：空或 http，或 https（自签证书跳过校验）
+    #[serde(default)]
+    pub scheme: String,
 }
 
 fn default_start_period() -> u32 {

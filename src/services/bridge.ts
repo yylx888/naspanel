@@ -85,6 +85,8 @@ export interface PackageHealth {
   path: string
   port: number
   startPeriod: number
+  /** 健康检查协议，默认 http；https 时跳过证书校验 */
+  scheme?: string
 }
 export interface PackageService {
   name: string
@@ -153,8 +155,12 @@ export function buildSpec(
     target,
     mode,
   })
-  const health = (h: { path?: string; port: number; startPeriod?: number } | undefined): PackageHealth | undefined =>
-    h ? { path: h.path ?? '', port: h.port, startPeriod: h.startPeriod ?? 60 } : undefined
+  const health = (
+    h: { path?: string; port: number; startPeriod?: number; scheme?: string } | undefined,
+  ): PackageHealth | undefined =>
+    h
+      ? { path: h.path ?? '', port: h.port, startPeriod: h.startPeriod ?? 60, scheme: h.scheme ?? '' }
+      : undefined
 
   let services: PackageService[]
   let primaryContainer: string
@@ -489,7 +495,12 @@ export interface RepoAppEnv {
   secret: boolean
   generate?: string
 }
-export interface RepoAppHealth { path: string; port: number; startPeriod: number }
+export interface RepoAppHealth {
+  path: string
+  port: number
+  startPeriod: number
+  scheme?: string
+}
 export interface BundleAppRef {
   appKey: string
   role: string

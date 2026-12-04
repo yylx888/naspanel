@@ -202,10 +202,17 @@ fn render_service(out: &mut String, spec: &DeploySpec, svc: &ServiceSpec) -> Res
             } else {
                 format!("/{}", h.path)
             };
-            format!(
-                "wget -qO- http://127.0.0.1:{}{} >/dev/null 2>&1 || exit 1",
-                h.port, path
-            )
+            if h.scheme == "https" {
+                format!(
+                    "wget -qO- --no-check-certificate https://127.0.0.1:{}{} >/dev/null 2>&1 || exit 1",
+                    h.port, path
+                )
+            } else {
+                format!(
+                    "wget -qO- http://127.0.0.1:{}{} >/dev/null 2>&1 || exit 1",
+                    h.port, path
+                )
+            }
         } else {
             format!("nc -z 127.0.0.1 {} >/dev/null 2>&1 || exit 1", h.port)
         };
@@ -331,6 +338,7 @@ mod tests {
                 health: Some(HealthSpec {
                     path: "/health".into(),
                     port: 8096,
+                    scheme: String::new(),
                     start_period: 90,
                 }),
                 depends_on: vec![],
@@ -367,6 +375,7 @@ mod tests {
                 health: Some(HealthSpec {
                     path: "/api/server/ping".into(),
                     port: 2283,
+                    scheme: String::new(),
                     start_period: 120,
                 }),
                 depends_on: vec!["database".into(), "redis".into()],
@@ -403,6 +412,22 @@ mod tests {
             },
         ];
         s
+    }
+
+    #[test]
+    fn healthcheck_https_scheme() {
+        let mut sp = single();
+        sp.services[0].health = Some(HealthSpec {
+            path: "/".into(),
+            port: 8443,
+            start_period: 60,
+            scheme: "https".into(),
+        });
+        let out = render(&sp).unwrap();
+        assert!(
+            out.contains("--no-check-certificate https://127.0.0.1:8443/"),
+            "{out}"
+        );
     }
 
     #[test]

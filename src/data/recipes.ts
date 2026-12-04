@@ -15,7 +15,7 @@ export interface RecipeService {
   volumes?: { sub: string; target: string; mode?: 'rw' | 'ro' }[]
   /** 值里可用 $KEY 引用安装时填的参数 */
   env?: Record<string, string>
-  health?: { path?: string; port: number; startPeriod?: number }
+  health?: { path?: string; port: number; startPeriod?: number; scheme?: string }
   dependsOn?: string[]
   /** 以指定用户运行（如 "0:0"） */
   user?: string
@@ -26,7 +26,7 @@ export interface Recipe {
   /** 挂载：sub 是数据根目录下的子目录名，target 是容器内路径 */
   volumes?: { sub: string; target: string; mode?: 'rw' | 'ro' }[]
   /** 健康检查：容器内端口 + 路径；不填则用主端口 + "/" */
-  health?: { path?: string; port: number; startPeriod?: number }
+  health?: { path?: string; port: number; startPeriod?: number; scheme?: string }
   /** 多容器模板（Immich：server + db + redis） */
   services?: RecipeService[]
   /** 多容器时的主服务名 */

@@ -28,6 +28,7 @@ export function repoAppToDef(a: RepoApp, iconBase = ''): AppDef {
           path: a.health.path || undefined,
           port: a.health.port || a.ports[0]?.container || 80,
           startPeriod: a.health.startPeriod || 60,
+          scheme: a.health.scheme || '', 
         }
       : undefined,
   }

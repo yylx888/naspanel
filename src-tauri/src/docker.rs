@@ -415,6 +415,7 @@ mod tests {
         s.health = Some(HealthSpec {
             path: "/".into(),
             port: 8096,
+            scheme: String::new(),
             start_period: 60,
         });
         DeploySpec {
@@ -446,6 +447,7 @@ mod tests {
         server.health = Some(HealthSpec {
             path: "/api/server/ping".into(),
             port: 2283,
+            scheme: String::new(),
             start_period: 120,
         });
         s.services = vec![
