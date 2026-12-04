@@ -354,7 +354,7 @@ export const usePanelStore = defineStore('panel', {
       },
     ) {
       if (isDesktop()) {
-        const built = buildSpec(app, { ...opts, composeMode: this.composeMode })
+        const built = buildSpec(app, { ...opts, composeMode: this.composeMode, mirror: this.isPlus })
         this.runRealTask(`安装 ${app.name}`, `端口 ${opts.hostPort} · ${opts.dataRoot}`, async (push, taskId) => {
           if (built.error || !built.spec) throw new Error(built.error ?? '部署规格生成失败')
           // 订阅后端推来的实时输出（docker pull 进度）

@@ -217,6 +217,10 @@ pub fn pull_command(spec: &DeploySpec) -> Result<String, String> {
         }
         let q = shq(&img);
         s.push_str(&format!("printf '==> 拉取 %s\\n' {q}\n"));
+        if !spec.mirror {
+            s.push_str(&format!("docker pull '{q}'\n"));
+            continue;
+        }
         match mirror_ref(&img) {
             Some(m) => {
                 let mq = shq(&m);
@@ -450,6 +454,7 @@ mod tests {
             configs: vec![],
             compose_template: String::new(),
             substitutions: Default::default(),
+            mirror: true,
         }
     }
 
@@ -511,6 +516,15 @@ mod tests {
             s.contains("NAME='naspanel-immich-server'"),
             "应等主服务：{s}"
         );
+    }
+
+    #[test]
+    #[test]
+    fn pull_command_free_user_has_no_mirror() {
+        let mut spec = multi();
+        spec.mirror = false;
+        let cmd = pull_command(&spec).unwrap();
+        assert!(!cmd.contains("naspanel.online:8443"));
     }
 
     #[test]

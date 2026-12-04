@@ -116,6 +116,7 @@ export interface PackageSpec {
   configs: { path: string; content: string }[]
   composeTemplate: string
   substitutions: Record<string, string>
+  mirror: boolean
 }
 
 export interface RemoteContainer {
@@ -147,6 +148,7 @@ export function buildSpec(
     env: Record<string, string>
     composeMode: string
     files?: { path: string; content: string }[]
+    mirror?: boolean
   },
 ): { spec?: PackageSpec; error?: string } {
   const recipe = app.recipe ?? RECIPES[app.key]
@@ -242,7 +244,8 @@ export function buildSpec(
       primaryContainer,
       configs: [...(recipe.configs ?? []), ...(opts.files ?? [])],
       composeTemplate: (recipe.compose ?? '').replaceAll('{{HOST_PORT}}', String(opts.hostPort)),
-      substitutions: { ...env }, 
+      substitutions: { ...env },
+      mirror: opts.mirror === true, 
     },
   }
 }

@@ -117,6 +117,9 @@ pub struct DeploySpec {
     /// 占位符替换：{{KEY}} → 值（来自安装弹窗里用户填的参数）
     #[serde(default)]
     pub substitutions: std::collections::BTreeMap<String, String>,
+    /// 是否走 NasPanel 镜像加速（Plus 功能）
+    #[serde(default)]
+    pub mirror: bool,
 }
 
 fn default_instance() -> String {

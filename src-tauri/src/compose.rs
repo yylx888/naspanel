@@ -349,6 +349,7 @@ mod tests {
             configs: vec![],
             compose_template: String::new(),
             substitutions: Default::default(),
+            mirror: true,
         }
     }
 
