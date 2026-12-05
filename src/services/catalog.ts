@@ -86,3 +86,57 @@ export function repoAppToDef(a: RepoApp, iconBase = ''): AppDef {
     recipe: (a.recipe as Recipe) || recipe,
   }
 }
+
+/** 随客户端打包的模板目录快照（未激活/未同步时展示用，见 scripts/make-catalog-snapshot.mjs） */
+export interface CatalogSnapshotApp {
+  key: string
+  name: string
+  category: string
+  summary: string
+  tier: 'base' | 'plus'
+  version: string
+  arch: ('amd64' | 'arm64')[]
+  ports: {
+    name: string
+    container: number
+    host: number
+    protocol: 'http' | 'tcp' | 'udp'
+    path?: string
+  }[]
+  containers: number
+  verified: boolean
+  score: number
+  iconText: string
+  color: string
+}
+
+/**
+ * 快照只用于「目录展示」：没有 compose/参数文件，不能直接安装。
+ * 真正可安装的模板要在授权后从仓库同步（repoApps）。
+ */
+export function snapshotToDef(a: CatalogSnapshotApp): AppDef {
+  return {
+    key: a.key,
+    name: a.name,
+    category: a.category,
+    summary: a.summary,
+    tier: (a.tier === 'plus' ? 'plus' : 'base') as Tier,
+    version: a.version,
+    arch: (a.arch.length ? a.arch : ['amd64', 'arm64']).filter(
+      (x): x is 'amd64' | 'arm64' => x === 'amd64' || x === 'arm64',
+    ),
+    ports: a.ports.map((p) => ({
+      name: p.name || 'web',
+      container: p.container,
+      host: p.host || p.container,
+      protocol: p.protocol,
+      path: p.path,
+    })),
+    env: [],
+    requirements: { memMb: 512, diskGb: 1 },
+    iconText: a.iconText,
+    color: a.color,
+    verified: a.verified,
+    score: a.score,
+  }
+}

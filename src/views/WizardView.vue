@@ -2,7 +2,16 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { probeNas, isDesktop, openExternal, skillInstall, skillRun, skillLoginUrl, skillLoginCode } from '@/services/bridge'
+import {
+  probeNas,
+  isDesktop,
+  openExternal,
+  openPageWindow,
+  skillInstall,
+  skillRun,
+  skillLoginUrl,
+  skillLoginCode,
+} from '@/services/bridge'
 import { BRANDS, brandOf, type BrandId } from '@/data/brands'
 import { markOnboarded } from '@/services/onboarding'
 import { usePanelStore } from '@/stores/panel'
@@ -184,7 +193,7 @@ async function activate() {
 }
 
 function openPurchase() {
-  void openExternal(PURCHASE_URL)
+  void openPageWindow(PURCHASE_URL, '购买授权码')
 }
 
 function trial() {

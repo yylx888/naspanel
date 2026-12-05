@@ -3,7 +3,11 @@ import { ElMessage } from 'element-plus'
 import { APPS, BACKUPS, CHANNELS, INSTANCES } from '@/data/mock'
 import { BRANDS, brandOf, type BrandId } from '@/data/brands'
 import { applyTheme, loadTheme, type Theme } from '@/services/theme'
-import { repoAppToDef } from '@/services/catalog'
+import { repoAppToDef, snapshotToDef, type CatalogSnapshotApp } from '@/services/catalog'
+import catalogSnapshot from '@/data/catalog-snapshot.json'
+
+/** 随包模板目录：未同步仓库时用来展示「一共有多少模板、都是什么」 */
+const PREVIEW_CATALOG = (catalogSnapshot as unknown as CatalogSnapshotApp[]).map(snapshotToDef)
 import {
   backupCreate,
   backupList,
@@ -161,9 +165,11 @@ export const usePanelStore = defineStore('panel', {
     isPlus: (s) => (s.licenseInfo?.tier ?? s.license.tier) === 'plus',
     /** 顶栏角标：还没在任务中心看过的任务数 */
     unreadTaskCount: (s) => s.tasks.filter((t) => !t.read).length,
-    /** 商店页数据源：同步过仓库就用仓库，否则用内置 */
+    /** 商店页数据源：同步过仓库就用仓库，否则用随包的完整目录快照 */
     catalog: (s): AppDef[] =>
-      s.repoApps.length ? s.repoApps.map((a) => repoAppToDef(a, s.iconBase)) : s.apps,
+      s.repoApps.length ? s.repoApps.map((a) => repoAppToDef(a, s.iconBase)) : PREVIEW_CATALOG,
+    /** 仓库是否已同步（false 时只展示目录，不能安装） */
+    catalogReady: (s): boolean => s.repoApps.length > 0,
     updatable: (s) => s.instances.filter((i) => i.latestVersion && i.latestVersion !== i.version),
     updatableCount(): number {
       return this.updatable.length

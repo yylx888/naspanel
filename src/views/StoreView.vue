@@ -7,6 +7,8 @@ import StatCard from '@/components/StatCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { usePanelStore } from '@/stores/panel'
 import { CATEGORIES } from '@/data/mock'
+import { openPageWindow } from '@/services/bridge'
+import { PURCHASE_URL } from '@/data/links'
 import type { AppDef } from '@/types'
 
 const store = usePanelStore()
@@ -62,7 +64,17 @@ const stats = computed(() => {
   ]
 })
 
+const plusCount = computed(() => store.catalog.filter((a) => a.tier === 'plus').length)
+
+function openPurchase() {
+  void openPageWindow(PURCHASE_URL, '购买授权码')
+}
+
 function open(app: AppDef) {
+  if (!store.catalogReady) {
+    ElMessage.info('当前是模板目录预览，激活授权后才能安装')
+    return
+  }
   current.value = app
   drawer.value = true
 }
@@ -119,7 +131,9 @@ async function syncTemplates() {
         <span v-if="store.repo.version" class="filter__count">
           仓库 {{ store.repo.version }} · {{ store.repo.total }} 个模板
         </span>
-        <span v-else class="filter__count">{{ list.length }} 个</span>
+        <span v-else class="filter__count">
+          {{ list.length }} / {{ store.catalog.length }} 个
+        </span>
         <el-button size="small" :loading="syncing" @click="syncTemplates">同步模板</el-button>
         <el-select v-model="sort" size="small" style="width: 108px">
           <el-option label="热度排行" value="score" />
@@ -127,6 +141,15 @@ async function syncTemplates() {
           <el-option label="按名称" value="name" />
         </el-select>
       </div>
+    </div>
+
+    <!-- 未激活：展示完整目录，但提示不可安装 -->
+    <div v-if="!store.catalogReady" class="preview">
+      <span>
+        未激活：正在展示完整模板目录（{{ store.catalog.length }} 个<template v-if="plusCount">，其中
+        {{ plusCount }} 个 Plus 专属</template>）。激活授权后即可一键安装。
+      </span>
+      <el-button size="small" type="primary" @click="openPurchase">激活 / 购买</el-button>
     </div>
 
     <!-- 应用网格 -->
@@ -164,6 +187,19 @@ async function syncTemplates() {
   margin-bottom: 14px;
 }
 
+.preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--np-line);
+  border-radius: 10px;
+  background: var(--np-fill-a);
+  color: var(--np-text-2);
+  font-size: var(--np-fs-sm);
+}
 .filter {
   display: flex;
   align-items: center;

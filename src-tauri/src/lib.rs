@@ -805,6 +805,32 @@ fn skill_versions() -> Vec<SkillVersion> {
     out
 }
 
+/// 在应用内的 WebView 窗口里打开网页（购买页等）。
+/// 不走系统浏览器，避开「Edge 单实例 + 权限级别不一致」导致的弹窗。
+#[tauri::command]
+async fn open_page_window(app: tauri::AppHandle, url: String, title: String) -> Result<(), String> {
+    let parsed: tauri::Url = url.parse().map_err(|_| "链接不合法".to_string())?;
+    if parsed.scheme() != "https" && parsed.scheme() != "http" {
+        return Err("只允许打开 http(s) 页面".into());
+    }
+    if let Some(win) = app.get_webview_window("web-page") {
+        win.navigate(parsed);
+        let _ = win.set_focus();
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "web-page", tauri::WebviewUrl::External(parsed))
+        .title(if title.is_empty() {
+            "NasPanel".to_string()
+        } else {
+            title
+        })
+        .inner_size(1060.0, 780.0)
+        .min_inner_size(720.0, 520.0)
+        .build()
+        .map_err(|e| format!("打开窗口失败：{e}"))?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // 更新检查走系统代理时，坏掉的代理会让请求直接失败；给自家域名加白名单
@@ -843,6 +869,7 @@ pub fn run() {
             asset_base,
             license_activate,
             license_rebind,
+            open_page_window,
             repo_sync,
             repo_items,
             repo_check,

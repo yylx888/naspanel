@@ -3,7 +3,13 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import PageHeader from '@/components/PageHeader.vue'
 import { usePanelStore } from '@/stores/panel'
-import { probeNas, skillVersions, isDesktop, openExternal, type SkillVersion } from '@/services/bridge'
+import {
+  probeNas,
+  skillVersions,
+  isDesktop,
+  openPageWindow,
+  type SkillVersion,
+} from '@/services/bridge'
 import { resetOnboarding } from '@/services/onboarding'
 import { PURCHASE_URL } from '@/data/links'
 
@@ -35,7 +41,7 @@ async function activateNow() {
 }
 
 function openPurchase() {
-  void openExternal(PURCHASE_URL)
+  void openPageWindow(PURCHASE_URL, '购买授权码')
 }
 
 /* 厂商 skill：版本来自仓库（新）或随包（回退） */

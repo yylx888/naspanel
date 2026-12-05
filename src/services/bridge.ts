@@ -342,6 +342,15 @@ export async function openExternal(url: string): Promise<void> {
   window.open(url, '_blank', 'noopener')
 }
 
+/** 在应用内的 WebView 窗口打开网页：不依赖系统浏览器，避开单实例/权限弹窗 */
+export async function openPageWindow(url: string, title = 'NasPanel'): Promise<void> {
+  if (!isDesktop()) {
+    window.open(url, '_blank', 'noopener')
+    return
+  }
+  return invoke('open_page_window', { url, title })
+}
+
 /* ------------------------------------------------------------------ */
 /* 备份 / 恢复 / 迁移                                                  */
 /* ------------------------------------------------------------------ */
