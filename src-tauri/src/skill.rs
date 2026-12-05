@@ -54,26 +54,36 @@ fn entry_script(skill_dir: &Path) -> Result<PathBuf, String> {
     ))
 }
 
+/// 厂商 CLI 的临时目录：放在程序工作目录下，避开本机 %TEMP% 偶发不可写。
+/// 极空间启动器会用 Add-Type 现场编译 C#（退出钩子、stdin 转发），编译产物写到 %TEMP%；
+/// 该目录被拦掉时报 UnauthorizedAccessException，登录会直接失败。
+fn skill_temp_dir(skill_dir: &Path) -> Option<PathBuf> {
+    let work = skill_dir.parent()?.parent()?;
+    let tmp = work.join("tmp");
+    std::fs::create_dir_all(&tmp).ok()?;
+    Some(tmp)
+}
+
 /// Windows 上 .cmd 不能直接 CreateProcess，必须经 cmd.exe /C
-fn build_command(entry: &Path) -> Command {
+fn build_command(entry: &Path, tmp: Option<&Path>) -> Command {
     let ext = entry
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    if cfg!(windows) && (ext == "cmd" || ext == "bat") {
+    let mut c = if cfg!(windows) && (ext == "cmd" || ext == "bat") {
         let mut c = Command::new("cmd.exe");
         c.arg("/C").arg(entry);
-        #[cfg(windows)]
-        c.creation_flags(CREATE_NO_WINDOW);
         c
     } else {
-        #[allow(unused_mut)]
-        let mut c = Command::new(entry);
-        #[cfg(windows)]
-        c.creation_flags(CREATE_NO_WINDOW);
-        c
+        Command::new(entry)
+    };
+    #[cfg(windows)]
+    c.creation_flags(CREATE_NO_WINDOW);
+    if let Some(dir) = tmp {
+        c.env("TEMP", dir).env("TMP", dir).env("TMPDIR", dir);
     }
+    c
 }
 
 /// 品牌名只能是安全标识符（会被拼进路径）
@@ -161,7 +171,7 @@ pub fn run_cli(
     timeout: Duration,
 ) -> Result<(i32, String), String> {
     let entry = entry_script(skill_dir)?;
-    let mut cmd = build_command(&entry);
+    let mut cmd = build_command(&entry, skill_temp_dir(skill_dir).as_deref());
     cmd.args(args)
         .current_dir(skill_dir)
         .stdin(Stdio::null())
@@ -228,7 +238,7 @@ pub fn login_begin(
     let entry = entry_script(skill_dir)?;
 
     if brand == "zspace" {
-        let mut cmd = build_command(&entry);
+        let mut cmd = build_command(&entry, skill_temp_dir(skill_dir).as_deref());
         cmd.args([
             "--profile",
             profile,
@@ -287,6 +297,12 @@ pub fn login_begin(
                     .map_err(|_| "会话表锁失败")?
                     .insert(brand.to_string(), LoginSession { child, stdin, buf });
                 return Ok(url);
+            }
+            // CLI 已经退出却没给出链接：立刻把它的输出带回去，别让用户干等 60 秒
+            if let Ok(Some(status)) = child.try_wait() {
+                std::thread::sleep(Duration::from_millis(300));
+                let log = buf.lock().map(|g| g.clone()).unwrap_or_default();
+                return Err(format!("厂商 CLI 提前退出（{status}）。CLI 输出：\n{log}"));
             }
             std::thread::sleep(Duration::from_millis(200));
         }
@@ -594,6 +610,56 @@ mod tests {
         assert!(seed_runtime(&skill_dir, &base.join("cache"))
             .unwrap()
             .is_none());
+    }
+
+    /// CLI 的 TEMP 必须指到程序目录，不能落到系统 %TEMP%（本机偶发不可写）
+    #[cfg(windows)]
+    #[test]
+    fn build_command_pins_temp_dir() {
+        let base = crate::testutil::temp_dir("skill-tmpdir");
+        let skill_dir = base.join("skills/zspace");
+        std::fs::create_dir_all(skill_dir.join("scripts")).unwrap();
+        let entry = skill_dir.join("scripts/zspace-cli.cmd");
+        std::fs::write(&entry, "@echo off\r\n").unwrap();
+
+        let tmp = skill_temp_dir(&skill_dir).expect("应能创建临时目录");
+        assert!(tmp.ends_with("tmp"));
+        let cmd = build_command(&entry, Some(&tmp));
+        let envs: Vec<(String, Option<String>)> = cmd
+            .get_envs()
+            .map(|(k, v)| {
+                (
+                    k.to_string_lossy().to_string(),
+                    v.map(|v| v.to_string_lossy().to_string()),
+                )
+            })
+            .collect();
+        for key in ["TEMP", "TMP", "TMPDIR"] {
+            assert!(
+                envs.iter().any(|(k, v)| k.eq_ignore_ascii_case(key)
+                    && v.as_deref() == Some(tmp.to_string_lossy().as_ref())),
+                "{key} 应指向 {}，实际 {envs:?}",
+                tmp.display()
+            );
+        }
+    }
+
+    /// CLI 起不来/立刻退出时，要马上把它的输出带回去，而不是干等 60 秒
+    #[cfg(windows)]
+    #[test]
+    fn login_reports_cli_early_exit() {
+        let base = crate::testutil::temp_dir("skill-login-exit");
+        let dir = base.join("skills/zspace");
+        std::fs::create_dir_all(dir.join("scripts")).unwrap();
+        std::fs::write(
+            dir.join("scripts/zspace-cli.cmd"),
+            "@echo off\r\necho boom 1>&2\r\nexit /b 2\r\n",
+        )
+        .unwrap();
+        let err = login_begin("zspace", &dir, "192.168.1.2", 22, "home")
+            .expect_err("CLI 立即退出时应报错");
+        assert!(err.contains("提前退出"), "实际错误：{err}");
+        assert!(err.contains("boom"), "应带回 CLI 输出：{err}");
     }
 }
 
