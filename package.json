@@ -1,7 +1,7 @@
 {
   "name": "naspanel",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "NAS Panel - Windows desktop client for installing Docker apps on your NAS over SSH",
   "scripts": {
