@@ -6,6 +6,7 @@ import { probeNas, isDesktop, openExternal, skillInstall, skillRun, skillLoginUr
 import { BRANDS, brandOf, type BrandId } from '@/data/brands'
 import { markOnboarded } from '@/services/onboarding'
 import { usePanelStore } from '@/stores/panel'
+import { PURCHASE_URL } from '@/data/links'
 import TitleBar from '@/components/TitleBar.vue'
 import type { ProbeResult } from '@/types'
 
@@ -180,6 +181,10 @@ async function activate() {
   } finally {
     busy.value = false
   }
+}
+
+function openPurchase() {
+  void openExternal(PURCHASE_URL)
 }
 
 function trial() {
@@ -461,6 +466,11 @@ const usedPercent = (v: { freeGb: number; totalGb: number }) =>
               <div class="plan__desc">影视一条龙、进阶模板库、备份迁移</div>
             </div>
           </div>
+
+          <p class="buy">
+            还没有授权码？<el-link type="primary" :underline="false" @click="openPurchase">查看购买方式</el-link>
+            <span class="buy__hint">（在线购买暂未开放，可先试用 7 天）</span>
+          </p>
         </template>
 
         <div class="card__actions">
@@ -982,6 +992,14 @@ const usedPercent = (v: { freeGb: number; totalGb: number }) =>
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   margin-top: 22px;
+}
+.buy {
+  margin: 14px 0 0;
+  font-size: var(--np-fs-sm);
+  color: var(--np-text-3);
+}
+.buy__hint {
+  color: var(--np-text-4);
 }
 .plan {
   padding: 13px 15px;

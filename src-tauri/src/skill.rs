@@ -612,7 +612,9 @@ pub fn fetch_package(
 
     // 1) 读清单，验签后再信 sha256
     let index_text = http_get(&format!("{base}/skills/index.json"))?;
-    let sig_text = http_get(&format!("{base}/skills/index.json.sig"))?;
+    // 服务端签出的文件叫 index.sig；index.json.sig 是给旧版本客户端的兼容别名
+    let sig_text = http_get(&format!("{base}/skills/index.sig"))
+        .or_else(|_| http_get(&format!("{base}/skills/index.json.sig")))?;
     let sig = String::from_utf8_lossy(&sig_text).trim().to_string();
     crate::repo_client::verify_b64(public_b64, &index_text, &sig)
         .map_err(|e| format!("skill 清单签名校验失败：{e}"))?;

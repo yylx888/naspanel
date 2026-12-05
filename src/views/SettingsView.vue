@@ -3,12 +3,40 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import PageHeader from '@/components/PageHeader.vue'
 import { usePanelStore } from '@/stores/panel'
-import { probeNas, skillVersions, isDesktop, type SkillVersion } from '@/services/bridge'
+import { probeNas, skillVersions, isDesktop, openExternal, type SkillVersion } from '@/services/bridge'
 import { resetOnboarding } from '@/services/onboarding'
+import { PURCHASE_URL } from '@/data/links'
 
 const store = usePanelStore()
 
 const syncing = ref(false)
+
+/* 授权：试用结束后也能在这里补激活；注册邮箱写进服务端授权库，方便售后核对 */
+const licCode = ref('')
+const licEmail = ref('')
+const licBusy = ref(false)
+
+async function activateNow() {
+  const c = licCode.value.trim()
+  if (!c) {
+    ElMessage.warning('先填写授权码')
+    return
+  }
+  licBusy.value = true
+  try {
+    const info = await store.activateLicense(c, licEmail.value.trim() || undefined)
+    ElMessage.success(`激活成功：${info.tier === 'plus' ? 'Plus 年费版' : '基础版'}`)
+    licCode.value = ''
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : String(e))
+  } finally {
+    licBusy.value = false
+  }
+}
+
+function openPurchase() {
+  void openExternal(PURCHASE_URL)
+}
 
 /* 厂商 skill：版本来自仓库（新）或随包（回退） */
 const skillList = ref<SkillVersion[]>([])
@@ -193,10 +221,21 @@ function exportDiag() {
             </span>
           </div>
         </div>
+        <div class="lic-act">
+          <el-input v-model="licCode" class="mono" placeholder="授权码 NP-XXXX-XXXX-XXXX" />
+          <el-input v-model="licEmail" placeholder="注册邮箱（选填，售后核对用）" />
+          <el-button type="primary" :loading="licBusy" :disabled="!licCode.trim()" @click="activateNow">
+            激活
+          </el-button>
+        </div>
+        <p class="lic-buy">
+          还没有授权码？<el-link type="primary" :underline="false" @click="openPurchase">查看购买方式</el-link>
+          <span class="inline-hint">（在线购买暂未开放，可先用 7 天试用）</span>
+        </p>
         <div class="block__foot">
           <el-button :loading="syncing" @click="syncTemplates">同步模板</el-button>
           <el-button>换绑 NAS</el-button>
-          <el-button v-if="!store.isPlus" type="primary">升级 Plus</el-button>
+          <el-button v-if="!store.isPlus" type="primary" @click="openPurchase">升级 Plus</el-button>
         </div>
       </section>
 
@@ -275,6 +314,19 @@ function exportDiag() {
   display: flex;
   gap: 8px;
   padding-top: 4px;
+}
+.lic-act {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.lic-act .el-input:first-child {
+  max-width: 260px;
+}
+.lic-buy {
+  margin: 10px 0 0;
+  font-size: var(--np-fs-sm);
+  color: var(--np-text-3);
 }
 .inline-hint {
   margin-left: 10px;
