@@ -40,8 +40,12 @@ async function activateNow() {
   }
 }
 
-function openPurchase() {
-  void openPageWindow(PURCHASE_URL, '购买授权码')
+async function openPurchase() {
+  try {
+    await openPageWindow(PURCHASE_URL, '购买授权码')
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : String(e))
+  }
 }
 
 /* 厂商 skill：版本来自仓库（新）或随包（回退） */

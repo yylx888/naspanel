@@ -814,7 +814,8 @@ async fn open_page_window(app: tauri::AppHandle, url: String, title: String) -> 
         return Err("只允许打开 http(s) 页面".into());
     }
     if let Some(win) = app.get_webview_window("web-page") {
-        win.navigate(parsed);
+        win.navigate(parsed)
+            .map_err(|e| format!("打开窗口失败：{e}"))?;
         let _ = win.set_focus();
         return Ok(());
     }
@@ -826,6 +827,8 @@ async fn open_page_window(app: tauri::AppHandle, url: String, title: String) -> 
         })
         .inner_size(1060.0, 780.0)
         .min_inner_size(720.0, 520.0)
+        // 必须和主窗口共用便携目录：默认会落到 %LOCALAPPDATA%，本机被安全软件拒绝（os error 5）
+        .data_directory(work_dir())
         .build()
         .map_err(|e| format!("打开窗口失败：{e}"))?;
     Ok(())

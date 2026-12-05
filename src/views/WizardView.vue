@@ -192,8 +192,12 @@ async function activate() {
   }
 }
 
-function openPurchase() {
-  void openPageWindow(PURCHASE_URL, '购买授权码')
+async function openPurchase() {
+  try {
+    await openPageWindow(PURCHASE_URL, '购买授权码')
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : String(e))
+  }
 }
 
 function trial() {
