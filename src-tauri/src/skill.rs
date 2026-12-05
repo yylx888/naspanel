@@ -64,8 +64,24 @@ fn skill_temp_dir(skill_dir: &Path) -> Option<PathBuf> {
     Some(tmp)
 }
 
+/// 极空间 CLI 的配置目录（登录态、profile）。默认在 %APPDATA%\zconnect，
+/// 本机被安全软件判为受保护目录时建目录会 os error 5，所以固定到程序目录；
+/// 用户自己设了 ZSPACE_CLI_HOME 时不覆盖。
+fn zspace_cli_home(skill_dir: &Path) -> Option<PathBuf> {
+    if skill_dir.file_name().and_then(|n| n.to_str()) != Some("zspace") {
+        return None;
+    }
+    if std::env::var_os("ZSPACE_CLI_HOME").is_some() {
+        return None;
+    }
+    let work = skill_dir.parent()?.parent()?;
+    let home = work.join("zspace-home");
+    std::fs::create_dir_all(&home).ok()?;
+    Some(home)
+}
+
 /// Windows 上 .cmd 不能直接 CreateProcess，必须经 cmd.exe /C
-fn build_command(entry: &Path, tmp: Option<&Path>) -> Command {
+fn build_command(entry: &Path, skill_dir: &Path) -> Command {
     let ext = entry
         .extension()
         .and_then(|e| e.to_str())
@@ -80,8 +96,11 @@ fn build_command(entry: &Path, tmp: Option<&Path>) -> Command {
     };
     #[cfg(windows)]
     c.creation_flags(CREATE_NO_WINDOW);
-    if let Some(dir) = tmp {
-        c.env("TEMP", dir).env("TMP", dir).env("TMPDIR", dir);
+    if let Some(dir) = skill_temp_dir(skill_dir) {
+        c.env("TEMP", &dir).env("TMP", &dir).env("TMPDIR", &dir);
+    }
+    if let Some(home) = zspace_cli_home(skill_dir) {
+        c.env("ZSPACE_CLI_HOME", &home);
     }
     c
 }
@@ -171,7 +190,7 @@ pub fn run_cli(
     timeout: Duration,
 ) -> Result<(i32, String), String> {
     let entry = entry_script(skill_dir)?;
-    let mut cmd = build_command(&entry, skill_temp_dir(skill_dir).as_deref());
+    let mut cmd = build_command(&entry, skill_dir);
     cmd.args(args)
         .current_dir(skill_dir)
         .stdin(Stdio::null())
@@ -238,7 +257,7 @@ pub fn login_begin(
     let entry = entry_script(skill_dir)?;
 
     if brand == "zspace" {
-        let mut cmd = build_command(&entry, skill_temp_dir(skill_dir).as_deref());
+        let mut cmd = build_command(&entry, skill_dir);
         cmd.args([
             "--profile",
             profile,
@@ -624,7 +643,7 @@ mod tests {
 
         let tmp = skill_temp_dir(&skill_dir).expect("应能创建临时目录");
         assert!(tmp.ends_with("tmp"));
-        let cmd = build_command(&entry, Some(&tmp));
+        let cmd = build_command(&entry, &skill_dir);
         let envs: Vec<(String, Option<String>)> = cmd
             .get_envs()
             .map(|(k, v)| {
@@ -642,6 +661,16 @@ mod tests {
                 tmp.display()
             );
         }
+
+        // 极空间 CLI 的配置目录也要挪出 %APPDATA%，否则安全软件拦目录创建
+        let home = skill_dir.parent().unwrap().parent().unwrap().join("zspace-home");
+        assert!(
+            envs.iter()
+                .any(|(k, v)| k.eq_ignore_ascii_case("ZSPACE_CLI_HOME")
+                    && v.as_deref() == Some(home.to_string_lossy().as_ref())),
+            "ZSPACE_CLI_HOME 应指向 {}，实际 {envs:?}",
+            home.display()
+        );
     }
 
     /// CLI 起不来/立刻退出时，要马上把它的输出带回去，而不是干等 60 秒
