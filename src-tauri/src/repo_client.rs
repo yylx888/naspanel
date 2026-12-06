@@ -842,7 +842,12 @@ mod tests {
         let (ver, apps) = fetch_catalog(&base, DEFAULT_PUBLIC_KEY).unwrap();
         assert!(apps.len() > 2000, "目录条目太少：{}", apps.len());
         assert!(!apps[0].name.is_empty(), "目录缺少名称");
-        println!("catalog {} 条，repo {}，首条 {}", apps.len(), ver, apps[0].name);
+        println!(
+            "catalog {} 条，repo {}，首条 {}",
+            apps.len(),
+            ver,
+            apps[0].name
+        );
 
         let rep = sync(&base, &token, DEFAULT_PUBLIC_KEY, "plus", &dir).unwrap();
         assert!(rep.total > 2000);
