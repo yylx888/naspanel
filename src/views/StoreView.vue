@@ -273,6 +273,8 @@ async function syncTemplates() {
 
 .grid {
   min-height: 60vh;
+  align-items: start;
+  align-content: start;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 12px;
