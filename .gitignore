@@ -20,3 +20,6 @@ webview-data/
 
 # 开发期截图，不进公开仓库
 .shots/
+
+# Windows 保留名，Git 凭据提示误写出的文件
+/CON

@@ -12,6 +12,7 @@ import {
   backupCreate,
   backupList,
   backupRestore,
+  migrateApp,
   buildSpec,
   checkPorts,
   containerAction,
@@ -847,31 +848,56 @@ export const usePanelStore = defineStore('panel', {
       await this.refreshContainers()
     },
 
-    /** 换 NAS 迁移：在本机打包 → 传到目标 NAS → 还原并启动（Plus 权益） */
-    migrateTo(target: { ip: string; sshPort: number; user: string; dataRoot: string }) {
+    /** 换 NAS 迁移：源 NAS 打包 → 本机中转 → 目标 NAS 还原并起容器（Plus 权益） */
+    migrateTo(target: { ip: string; sshPort: number; user: string; password: string; dataRoot: string }) {
       if (!this.isPlus) {
         ElMessage.warning('备份 / 恢复 / 迁移是 Plus 权益')
         return
       }
-      this.runTask(`迁移到 ${target.ip}`, `目标目录 ${target.dataRoot}`, [
-        '连接目标 NAS（SSH）…',
-        '检查目标 Docker 与 compose 版本…',
-        '检查目标磁盘剩余空间…',
-        `在本机生成迁移包（配置 + 数据卷，${this.instances.length} 个实例）…`,
-        `上传到 ${target.ip}:${target.dataRoot}/.incoming…`,
-        '在目标 NAS 上还原配置与数据…',
-        '创建并启动容器…',
-        '逐个健康检查…',
-        '迁移完成，可以换电脑连新 NAS 了',
-      ], () => {
-        this.license.devices.push({
-          id: uid('dev'),
-          name: `迁移目标 ${target.ip}`,
-          ip: target.ip,
-          machineId: '待采集',
-          active: true,
-        })
-      })
+      const apps = this.instances.filter((i) => i.state === 'running')
+      if (!apps.length) {
+        ElMessage.warning('没有正在运行的应用可迁移')
+        return
+      }
+      const source = this.nas
+      this.runRealTask(
+        `迁移到 ${target.ip}`,
+        `${apps.length} 个应用 → ${target.dataRoot}`,
+        async (push) => {
+          let done = 0
+          for (const inst of apps) {
+            push(`打包 ${inst.name}（${inst.path}）…`)
+            const msg = await migrateApp(
+              source,
+              {
+                ip: target.ip,
+                sshPort: target.sshPort,
+                user: target.user,
+                password: target.password,
+                dataRoot: target.dataRoot,
+              },
+              {
+                appKey: inst.appKey,
+                dataDir: inst.path,
+                backupDir: this.backupDir,
+                container: `naspanel-${inst.appKey}`,
+                project: `naspanel-${inst.appKey}`,
+              },
+              target.dataRoot,
+            )
+            push(msg)
+            done += 1
+          }
+          this.license.devices.push({
+            id: uid('dev'),
+            name: `迁移目标 ${target.ip}`,
+            ip: target.ip,
+            machineId: '待采集',
+            active: true,
+          })
+          return `迁移完成：${done} 个应用 → ${target.ip}`
+        },
+      )
     },
   },
 })

@@ -36,7 +36,8 @@ const target = reactive({
   ip: '',
   sshPort: 10000,
   user: '',
-  dataRoot: '/data/docker',
+  password: store.nas.password || '',
+  dataRoot: store.nas.dataRoot || '/data/docker',
 })
 
 const restoring = ref<BackupRecord | null>(null)
@@ -110,7 +111,6 @@ function startMigrate() {
     return
   }
   store.migrateTo({ ...target })
-  ElMessage.success('已开始迁移，进度在「任务中心」')
 }
 </script>
 
@@ -198,6 +198,10 @@ function startMigrate() {
           <label class="field field--half">
             <span class="field__label">用户名</span>
             <el-input v-model="target.user" placeholder="与旧 NAS 相同即可" />
+          </label>
+          <label class="field field--half">
+            <span class="field__label">SSH 密码</span>
+            <el-input v-model="target.password" type="password" show-password placeholder="目标 NAS 密码" />
           </label>
           <label class="field field--half">
             <span class="field__label">目标数据目录</span>

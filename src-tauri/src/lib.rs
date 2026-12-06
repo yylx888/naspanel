@@ -786,6 +786,92 @@ async fn backup_download(
     .map_err(|e| format!("任务异常：{e}"))?
 }
 
+/// 迁移单个应用：源 NAS 打包 → 下载到本机 → 上传目标 NAS → 还原并起容器（Plus）
+#[tauri::command]
+async fn migrate_app(
+    source: NasConn,
+    target: NasConn,
+    spec: backup::BackupSpec,
+    root: String,
+) -> Result<String, String> {
+    require_plus()?;
+    let root = root.trim().trim_end_matches('/').to_string();
+    if root.is_empty()
+        || !root
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '-' | '.'))
+    {
+        return Err("目标数据目录不合法（只允许字母、数字、/ _ - .）".into());
+    }
+    let target_ip = target.ip.clone();
+    let app_key = spec.app_key.clone();
+    let dir = work_dir();
+    tauri::async_runtime::spawn_blocking(move || {
+        // 1) 源 NAS：打包
+        let src = SshClient::new(source, &dir)?;
+        let (code, out) = src.sudo(&backup::create_script(&spec))?;
+        if code != 0 {
+            return Err(format!("源 NAS 打包失败：{}", brief(&out)));
+        }
+        let line = out
+            .lines()
+            .find(|l| l.trim_start().starts_with('{'))
+            .ok_or("打包结果解析失败")?;
+        let v: serde_json::Value =
+            serde_json::from_str(line).map_err(|e| format!("打包结果解析失败：{e}"))?;
+        let remote = v
+            .get("file")
+            .and_then(|x| x.as_str())
+            .ok_or("打包结果缺少文件路径")?
+            .to_string();
+        let name = std::path::Path::new(&remote)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or("备份文件名异常")?
+            .to_string();
+
+        // 2) 下载到本机临时目录
+        let local_dir = dir.join("migrate");
+        std::fs::create_dir_all(&local_dir).map_err(|e| format!("建临时目录失败：{e}"))?;
+        let local = local_dir.join(&name);
+        src.download(&remote, &local.to_string_lossy())?;
+
+        // 3) 上传目标 NAS
+        let dst = SshClient::new(target, &dir)?;
+        let incoming = format!("{root}/.incoming");
+        let (mc, mo) = dst.sudo(&format!(
+            "mkdir -p '{}' && chmod 700 '{}'",
+            incoming.replace('\'', ""),
+            incoming.replace('\'', "")
+        ))?;
+        if mc != 0 {
+            return Err(format!("目标目录创建失败：{}", brief(&mo)));
+        }
+        let remote_path = format!("{incoming}/{name}");
+        dst.upload(&local.to_string_lossy(), &remote_path)?;
+
+        // 4) 目标 NAS：还原并起容器
+        let target_spec = backup::BackupSpec {
+            app_key: app_key.clone(),
+            data_dir: format!("{root}/{app_key}"),
+            backup_dir: root.clone(),
+            container: format!("naspanel-{app_key}"),
+            project: Some(format!("naspanel-{app_key}")),
+        };
+        let (rc, ro) = dst.sudo(&backup::import_script(&target_spec, &remote_path))?;
+        if rc != 0 {
+            return Err(format!("目标还原失败：{}", brief(&ro)));
+        }
+        let _ = std::fs::remove_file(&local);
+        Ok(format!(
+            "{app_key} 已迁移到 {target_ip}（{}）",
+            ro.lines().last().unwrap_or("完成").trim()
+        ))
+    })
+    .await
+    .map_err(|e| format!("任务异常：{e}"))?
+}
+
 /// 迁移：本机文件 → 目标 NAS → 解包并起容器
 #[tauri::command]
 async fn backup_migrate(
@@ -942,7 +1028,8 @@ pub fn run() {
             backup_restore,
             backup_delete,
             backup_download,
-            backup_migrate
+            backup_migrate,
+            migrate_app
         ])
         .setup(|app| {
             // WebView2 数据目录 + SSH 工作目录都放在 exe 同级，做成便携版

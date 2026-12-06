@@ -394,6 +394,16 @@ export async function backupDelete(conn: NasConn, file: string): Promise<string>
   return invoke('backup_delete', { conn, file })
 }
 
+export async function migrateApp(
+  source: NasConn,
+  target: NasConn,
+  spec: BackupSpec,
+  root: string,
+): Promise<string> {
+  requireDesktop('跨 NAS 迁移')
+  return invoke('migrate_app', { source, target, spec, root })
+}
+
 export async function backupDownload(
   conn: NasConn,
   remoteFile: string,
