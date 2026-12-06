@@ -23,6 +23,8 @@ use tauri::Manager;
 static WORK_DIR: OnceLock<PathBuf> = OnceLock::new();
 /// 安装包资源目录（随包分发的 skill 在这里）
 static RESOURCE_DIR: OnceLock<PathBuf> = OnceLock::new();
+/// 授权文件目录：放在用户配置目录（%APPDATA%），升级/换安装目录不会丢激活
+static LICENSE_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 fn work_dir() -> PathBuf {
     WORK_DIR
@@ -48,7 +50,11 @@ fn skills_dir() -> PathBuf {
 }
 
 fn license_path() -> PathBuf {
-    work_dir().join("license.json")
+    LICENSE_DIR
+        .get()
+        .cloned()
+        .unwrap_or_else(work_dir)
+        .join("license.json")
 }
 
 fn repo_cache_dir() -> PathBuf {
@@ -1067,6 +1073,19 @@ pub fn run() {
             let data_dir = exe_dir.join("webview-data");
             let _ = std::fs::create_dir_all(&data_dir);
             let _ = WORK_DIR.set(data_dir.clone());
+
+            // 授权放用户配置目录：便携版 <-> 安装版、升级换目录都不会丢
+            let lic_dir = app
+                .path()
+                .app_config_dir()
+                .unwrap_or_else(|_| data_dir.clone());
+            let _ = std::fs::create_dir_all(&lic_dir);
+            let legacy = data_dir.join("license.json");
+            let target = lic_dir.join("license.json");
+            if !target.exists() && legacy.exists() {
+                let _ = std::fs::copy(&legacy, &target);
+            }
+            let _ = LICENSE_DIR.set(lic_dir);
 
             // 开发时资源在 src-tauri/resources，打包后在安装目录的 resources 下
             if let Ok(res) = app.path().resource_dir() {
