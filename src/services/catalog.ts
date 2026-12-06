@@ -1,5 +1,5 @@
 import type { AppDef, Tier } from '@/types'
-import type { RepoApp } from '@/services/bridge'
+import type { CatalogApp, RepoApp } from '@/services/bridge'
 import type { Recipe } from '@/data/recipes'
 
 /** 图标底色：按 key 稳定取一个，不随仓库顺序变 */
@@ -9,6 +9,26 @@ function colorOf(key: string): string {
   let h = 0
   for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return COLORS[h % COLORS.length]
+}
+
+/** 公开目录条目 → 卡片用定义（无 recipe，安装前会再取完整 meta） */
+export function catalogToDef(a: CatalogApp): AppDef {
+  return {
+    key: a.key,
+    name: a.name || a.key,
+    category: a.category || '其他',
+    summary: a.summary,
+    tier: (a.tier === 'plus' ? 'plus' : 'base') as Tier,
+    version: a.version,
+    arch: ['amd64', 'arm64'],
+    ports: [],
+    env: [],
+    requirements: { memMb: 512, diskGb: 1 },
+    iconText: (a.name || a.key).slice(0, 1),
+    verified: a.verified,
+    score: a.score,
+    color: colorOf(a.key),
+  }
 }
 
 /** 仓库 meta.json → 界面用的模板定义（带可部署的 recipe） */

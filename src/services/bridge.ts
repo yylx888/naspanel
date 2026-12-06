@@ -370,6 +370,29 @@ export interface BackupEntry {
   sha256: string
 }
 
+export interface CatalogApp {
+  key: string
+  kind: string
+  name: string
+  summary: string
+  category: string
+  version: string
+  tier: string
+  score: number
+  image: string
+  verified: boolean
+}
+
+/** 公开目录：未激活也能看全部模板（只含元数据） */
+export async function fetchCatalog(): Promise<{ repoVersion: string; apps: CatalogApp[] }> {
+  return invoke('catalog')
+}
+
+/** 按需下载一个模板的文件（安装前） */
+export async function fetchApp(key: string): Promise<RepoApp> {
+  return invoke('fetch_app', { key })
+}
+
 export async function backupCreate(conn: NasConn, spec: BackupSpec): Promise<BackupEntry> {
   requireDesktop('备份')
   return invoke('backup_create', { conn, spec })

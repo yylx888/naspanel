@@ -22,7 +22,7 @@ pub struct FileEntry {
     pub size: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Item {
     pub key: String,
     #[serde(default)]
@@ -38,6 +38,19 @@ pub struct Item {
     pub size: u64,
     #[serde(default)]
     pub files: Vec<FileEntry>,
+    /// 目录展示元数据（服务端 manifest 带，旧服务端没有则为空）
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub score: i64,
+    #[serde(default)]
+    pub image: String,
+    #[serde(default)]
+    pub verified: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -93,6 +106,114 @@ pub struct SyncReport {
     pub changed: Vec<String>,
     pub downloaded_files: usize,
     pub cache_dir: String,
+}
+
+/// 目录条目（只含展示元数据，不含文件内容）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogApp {
+    pub key: String,
+    pub kind: String,
+    pub name: String,
+    pub summary: String,
+    pub category: String,
+    pub version: String,
+    pub tier: String,
+    pub score: i64,
+    pub image: String,
+    pub verified: bool,
+}
+
+fn to_catalog(item: &Item) -> CatalogApp {
+    CatalogApp {
+        key: item
+            .key
+            .split_once(':')
+            .map(|(_, k)| k.to_string())
+            .unwrap_or_else(|| item.key.clone()),
+        kind: item.kind.clone(),
+        name: if item.name.is_empty() {
+            item.key.clone()
+        } else {
+            item.name.clone()
+        },
+        summary: item.summary.clone(),
+        category: item.category.clone(),
+        version: item.version.clone(),
+        tier: item.tier.clone(),
+        score: item.score,
+        image: item.image.clone(),
+        verified: item.verified,
+    }
+}
+
+/// 公开目录：未激活也能看到全部模板（只拉元数据，几百 KB）
+pub fn fetch_catalog(
+    base_url: &str,
+    public_key_b64: &str,
+) -> Result<(String, Vec<CatalogApp>), String> {
+    let url = format!("{}/api/catalog", base_url.trim_end_matches('/'));
+    let resp = ureq::get(&url)
+        .timeout(std::time::Duration::from_secs(30))
+        .call()
+        .map_err(|e| format!("拉取模板目录失败：{e}"))?;
+    let text = resp
+        .into_string()
+        .map_err(|e| format!("读取目录失败：{e}"))?;
+    let body: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("目录不是 JSON：{e}"))?;
+    let signed: SignedManifest = serde_json::from_value(
+        body.get("catalog")
+            .cloned()
+            .ok_or("目录响应缺少 catalog 字段")?,
+    )
+    .map_err(|e| format!("解析目录失败：{e}"))?;
+    let payload = verify_manifest(public_key_b64, &signed)?;
+    let apps = payload.items.iter().map(to_catalog).collect();
+    Ok((payload.repo_version, apps))
+}
+
+/// 按需下载单个模板的文件，返回带完整 meta 的 RepoApp
+pub fn fetch_app(
+    base_url: &str,
+    token: &str,
+    public_key_b64: &str,
+    tier: &str,
+    cache_dir: &Path,
+    key: &str,
+) -> Result<RepoApp, String> {
+    let text = std::fs::read_to_string(cache_dir.join("manifest.json"))
+        .map_err(|_| "本地还没有模板目录，先点「同步模板」".to_string())?;
+    let signed: SignedManifest =
+        serde_json::from_str(&text).map_err(|e| format!("缓存损坏：{e}"))?;
+    let payload = verify_manifest(public_key_b64, &signed)?;
+    let item = payload
+        .items
+        .iter()
+        .find(|i| {
+            i.kind == "app"
+                && (i.key == format!("app:{key}") || i.key.ends_with(&format!(":{key}")))
+        })
+        .ok_or_else(|| format!("模板不存在：{key}"))?;
+    if item.tier == "plus" && tier != "plus" {
+        return Err("这个模板属于 Plus 专属，升级后可用".into());
+    }
+
+    let mut index = load_index(cache_dir);
+    for f in &item.files {
+        download_file(base_url, token, item, f, cache_dir)?;
+    }
+    let entry = index.items.entry(item.key.clone()).or_default();
+    entry.sha256 = item.sha256.clone();
+    for f in &item.files {
+        entry.files.insert(f.path.clone(), f.sha256.clone());
+    }
+    save_index(cache_dir, &index)?;
+
+    let meta_path = cache_dir.join("files").join(&item.file).join("meta.json");
+    let raw =
+        std::fs::read_to_string(&meta_path).map_err(|e| format!("读取 meta.json 失败：{e}"))?;
+    parse_meta(key, item, &raw)
 }
 
 pub fn verify_manifest(public_b64: &str, signed: &SignedManifest) -> Result<Payload, String> {
@@ -263,6 +384,10 @@ pub fn sync(
     let mut downloaded = 0usize;
 
     for item in &visible {
+        // 目录/套件元数据随 manifest 一起下发；套件很小，直接预取，应用文件按需下载
+        if item.kind != "bundle" {
+            continue;
+        }
         let todo = files_to_fetch(item, &index);
         if todo.is_empty() && index.items.contains_key(&item.key) {
             continue;
@@ -581,6 +706,7 @@ mod tests {
                     size: 1,
                 },
             ],
+            ..Default::default()
         }
     }
 
@@ -684,6 +810,7 @@ mod tests {
             sha256: "x".into(),
             size: 1,
             files: vec![],
+            ..Default::default()
         };
         let app = parse_meta("jellyfin", &item, raw).unwrap();
         assert_eq!(app.name, "Jellyfin");
@@ -710,6 +837,7 @@ mod tests {
             sha256: "x".into(),
             size: 0,
             files: vec![],
+            ..Default::default()
         };
         let app = parse_meta("demo", &item, r#"{"image":"demo:1"}"#).unwrap();
         assert_eq!(app.name, "demo");
@@ -730,6 +858,7 @@ mod tests {
             sha256: "x".into(),
             size: 0,
             files: vec![],
+            ..Default::default()
         };
         assert!(parse_meta("bad", &item, "not json").is_err());
     }

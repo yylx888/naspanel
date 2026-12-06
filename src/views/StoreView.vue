@@ -74,13 +74,23 @@ async function openPurchase() {
   }
 }
 
-function open(app: AppDef) {
+async function open(app: AppDef) {
   if (!store.catalogReady) {
     ElMessage.info('当前是模板目录预览，激活授权后才能安装')
     return
   }
+  // 目录只有元数据：安装前按需下载这个模板的文件
   current.value = app
-  drawer.value = true
+  const loading = ElMessage({ message: `正在准备 ${app.name}…`, duration: 0 })
+  try {
+    const full = await store.ensureAppDetail(app.key)
+    current.value = full ?? app
+    drawer.value = true
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : String(e))
+  } finally {
+    loading.close()
+  }
 }
 
 const syncing = ref(false)

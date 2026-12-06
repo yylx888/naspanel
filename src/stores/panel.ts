@@ -3,7 +3,7 @@ import { ElMessage } from 'element-plus'
 import { APPS, BACKUPS, CHANNELS, INSTANCES } from '@/data/mock'
 import { BRANDS, brandOf, type BrandId } from '@/data/brands'
 import { applyTheme, loadTheme, type Theme } from '@/services/theme'
-import { repoAppToDef, snapshotToDef, type CatalogSnapshotApp } from '@/services/catalog'
+import { catalogToDef, repoAppToDef, snapshotToDef, type CatalogSnapshotApp } from '@/services/catalog'
 import catalogSnapshot from '@/data/catalog-snapshot.json'
 
 /** 随包模板目录：未同步仓库时用来展示「一共有多少模板、都是什么」 */
@@ -25,6 +25,8 @@ import {
   listContainers,
   removeApp,
   assetBase,
+  fetchApp,
+  fetchCatalog,
   repoApps as fetchRepoApps,
   repoCheck,
   repoSync,
@@ -116,6 +118,8 @@ export const usePanelStore = defineStore('panel', {
     repo: { version: '', total: 0, changed: 0, syncedAt: '' },
     /** 仓库里的模板（有值时商店页以它为准） */
     repoApps: [] as RepoApp[],
+    /** 公开目录（元数据）：未激活也能看全部模板 */
+    catalogDefs: [] as AppDef[],
     iconBase: '',
     /** 同步到本地的套件 */
     bundles: [] as RepoBundle[],
@@ -167,10 +171,13 @@ export const usePanelStore = defineStore('panel', {
     /** 顶栏角标：还没在任务中心看过的任务数 */
     unreadTaskCount: (s) => s.tasks.filter((t) => !t.read).length,
     /** 商店页数据源：同步过仓库就用仓库，否则用随包的完整目录快照 */
-    catalog: (s): AppDef[] =>
-      s.repoApps.length ? s.repoApps.map((a) => repoAppToDef(a, s.iconBase)) : PREVIEW_CATALOG,
-    /** 仓库是否已同步（false 时只展示目录，不能安装） */
-    catalogReady: (s): boolean => s.repoApps.length > 0,
+    catalog: (s): AppDef[] => {
+      if (!s.catalogDefs.length) return PREVIEW_CATALOG
+      const full = new Map(s.repoApps.map((a) => [a.key, repoAppToDef(a, s.iconBase)]))
+      return s.catalogDefs.map((d) => full.get(d.key) ?? d)
+    },
+    /** 是否已激活（安装需要授权下载模板） */
+    catalogReady: (s): boolean => !!s.license.code,
     updatable: (s) => s.instances.filter((i) => i.latestVersion && i.latestVersion !== i.version),
     updatableCount(): number {
       return this.updatable.length
@@ -609,10 +616,17 @@ export const usePanelStore = defineStore('panel', {
      * 一键安装套件：按顺序装、共用一次端口预检、任一步失败回滚已装部分（保留数据）。
      */
     async installBundle(bundle: RepoBundle): Promise<void> {
-      const apps = bundle.apps
-        .map((ref) => this.catalog.find((a) => a.key === ref.appKey))
-        .filter((a): a is AppDef => !!a)
-      const missing = bundle.apps.filter((r) => !this.catalog.some((a) => a.key === r.appKey))
+      const apps: AppDef[] = []
+      const missing: { appKey: string }[] = []
+      for (const ref of bundle.apps) {
+        try {
+          const d = await this.ensureAppDetail(ref.appKey)
+          if (d) apps.push(d)
+          else missing.push({ appKey: ref.appKey })
+        } catch {
+          missing.push({ appKey: ref.appKey })
+        }
+      }
       if (missing.length) {
         throw new Error(`套件里的应用没找到：${missing.map((m) => m.appKey).join('、')}`)
       }
@@ -697,8 +711,33 @@ export const usePanelStore = defineStore('panel', {
       try {
         this.repoApps = await fetchRepoApps()
       } catch {
-        /* 没同步过就继续用内置模板 */
+        /* 还没下载过任何模板，按需取 */
       }
+      try {
+        const cat = await fetchCatalog()
+        this.catalogDefs = cat.apps.map((a) => catalogToDef(a))
+        this.repo = {
+          version: cat.repoVersion,
+          total: cat.apps.length,
+          changed: 0,
+          syncedAt: this.repo.syncedAt,
+        }
+      } catch {
+        /* 断网时回退到内置目录快照 */
+        if (!this.catalogDefs.length) this.catalogDefs = []
+      }
+    },
+
+    /** 安装前确保这个模板的文件已下载（返回带 recipe 的完整定义） */
+    async ensureAppDetail(key: string): Promise<AppDef | undefined> {
+      const cached = this.repoApps.find((a) => a.key === key)
+      if (cached) return repoAppToDef(cached, this.iconBase)
+      const raw = await fetchApp(key)
+      this.repoApps.push(raw)
+      const def = repoAppToDef(raw, this.iconBase)
+      const i = this.catalogDefs.findIndex((a) => a.key === key)
+      if (i >= 0) this.catalogDefs[i] = def
+      return def
     },
 
     /** 同步云仓库（验签 + 增量） */

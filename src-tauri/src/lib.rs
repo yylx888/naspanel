@@ -605,6 +605,31 @@ fn repo_bundles() -> Vec<repo_client::BundleDef> {
     repo_client::list_bundles(&repo_cache_dir())
 }
 
+/// 公开目录（未激活也可看）：只含展示元数据
+#[tauri::command]
+fn catalog() -> Result<serde_json::Value, String> {
+    let (repo_version, apps) = repo_client::fetch_catalog(&fixed_base_url(), &public_key())?;
+    Ok(serde_json::json!({
+        "repoVersion": repo_version,
+        "apps": apps,
+    }))
+}
+
+/// 按需下载一个模板的文件（安装前调用），返回完整 RepoApp
+#[tauri::command]
+async fn fetch_app(key: String) -> Result<repo_client::RepoApp, String> {
+    let info =
+        license_client::load(&license_path(), &public_key()).ok_or("先激活授权，再下载模板")?;
+    let dir = repo_cache_dir();
+    let base = fixed_base_url();
+    let pk = public_key();
+    tauri::async_runtime::spawn_blocking(move || {
+        repo_client::fetch_app(&base, &info.token, &pk, &info.tier, &dir, &key)
+    })
+    .await
+    .map_err(|e| format!("任务异常：{e}"))?
+}
+
 /// 商店页数据：已同步仓库里的模板 + 各自的 meta.json（验签后缓存）
 #[tauri::command]
 fn repo_apps() -> Result<Vec<repo_client::RepoApp>, String> {
@@ -1019,6 +1044,8 @@ pub fn run() {
             repo_check,
             repo_bundles,
             repo_apps,
+            catalog,
+            fetch_app,
             tunnel_apply,
             tunnel_status,
             tunnel_remove,
