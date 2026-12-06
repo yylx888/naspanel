@@ -724,10 +724,12 @@ export const usePanelStore = defineStore('panel', {
       }
       try {
         const cat = await fetchCatalog()
-        this.catalogDefs = cat.apps.map((a) => catalogToDef(a))
+        // 商店只展示应用；套件在套件页、技能单独管理
+        const apps = cat.apps.filter((a) => a.kind === 'app')
+        this.catalogDefs = apps.map((a) => catalogToDef(a))
         this.repo = {
           version: cat.repoVersion,
-          total: cat.apps.length,
+          total: apps.length,
           changed: 0,
           syncedAt: this.repo.syncedAt,
         }

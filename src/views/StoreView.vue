@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import StoreCard from '@/components/StoreCard.vue'
 import InstallDialog from '@/components/InstallDialog.vue'
 import StatCard from '@/components/StatCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { usePanelStore } from '@/stores/panel'
-import { CATEGORIES } from '@/data/mock'
 import { openPageWindow } from '@/services/bridge'
 import { PURCHASE_URL } from '@/data/links'
 import type { AppDef } from '@/types'
@@ -31,7 +30,7 @@ const list = computed(() => {
   const arr = store.catalog.filter((a) => {
     // 已知 NAS 架构时，只展示支持该架构的模板（架构未知的按 amd64 处理）
     const byArch = !store.nasArch || (a.arch.length ? a.arch.includes(store.nasArch) : store.nasArch === 'amd64')
-    const byCat = category.value === '全部' || a.category === category.value
+    const byCat = category.value === '全部' || (a.category || '其他') === category.value
     const byKw = !kw || a.name.toLowerCase().includes(kw) || a.summary.includes(kw)
     const byVerified = !onlyVerified.value || a.verified === true
     return byArch && byCat && byKw && byVerified
@@ -43,17 +42,22 @@ const list = computed(() => {
 
 const visible = computed(() => list.value.slice(0, shown.value))
 
-/** 筛选栏：切换条件后把视图拉回列表顶部，避免页面“跳一下” */
-const filterBar = ref<HTMLElement | null>(null)
+/** 分类从目录实际内容生成，保证各分类之和 = 模板总数 */
+const categories = computed(() => {
+  const counts = new Map<string, number>()
+  for (const a of store.catalog) {
+    const k = a.category || '其他'
+    counts.set(k, (counts.get(k) ?? 0) + 1)
+  }
+  return ['全部', ...[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k)]
+})
 
 watch(onlyVerified, (v) => localStorage.setItem('np-only-verified', v ? '1' : '0'))
 
 watch(
   [category, () => store.keyword, sort, onlyVerified],
-  async () => {
+  () => {
     shown.value = PAGE_SIZE
-    await nextTick()
-    filterBar.value?.scrollIntoView({ block: 'start', behavior: 'auto' })
   },
 )
 
@@ -127,10 +131,10 @@ async function syncTemplates() {
     </div>
 
     <!-- 筛选栏 -->
-    <div ref="filterBar" class="filter">
+    <div class="filter">
       <div class="chips">
         <button
-          v-for="c in CATEGORIES"
+          v-for="c in categories"
           :key="c"
           class="chip"
           :class="{ 'is-active': category === c }"
@@ -144,11 +148,8 @@ async function syncTemplates() {
           <el-switch v-model="onlyVerified" size="small" />
           <span>仅看已验证</span>
         </label>
-        <span v-if="store.repo.version" class="filter__count">
-          仓库 {{ store.repo.version }} · {{ store.repo.total }} 个模板
-        </span>
-        <span v-else class="filter__count">
-          {{ list.length }} / {{ store.catalog.length }} 个
+        <span class="filter__count" :title="store.repo.version ? `仓库版本 ${store.repo.version}` : ''">
+          共 {{ store.repo.total || store.catalog.length }} 个模板
         </span>
         <el-button size="small" :loading="store.syncing" @click="syncTemplates">同步模板</el-button>
         <el-select v-model="sort" size="small" style="width: 108px">
@@ -271,6 +272,7 @@ async function syncTemplates() {
 }
 
 .grid {
+  min-height: 60vh;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 12px;
