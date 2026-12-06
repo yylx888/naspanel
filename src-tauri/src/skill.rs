@@ -663,7 +663,12 @@ mod tests {
         }
 
         // 极空间 CLI 的配置目录也要挪出 %APPDATA%，否则安全软件拦目录创建
-        let home = skill_dir.parent().unwrap().parent().unwrap().join("zspace-home");
+        let home = skill_dir
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("zspace-home");
         assert!(
             envs.iter()
                 .any(|(k, v)| k.eq_ignore_ascii_case("ZSPACE_CLI_HOME")

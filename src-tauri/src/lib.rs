@@ -220,7 +220,9 @@ async fn deploy_app(
             spec.mirror = false;
         } else if let Ok((u, p)) = mirror_credentials(
             &fixed_base_url(),
-            &license_client::load(&license_path(), &public_key()).map(|i| i.token).unwrap_or_default(),
+            &license_client::load(&license_path(), &public_key())
+                .map(|i| i.token)
+                .unwrap_or_default(),
         ) {
             spec.mirror_user = u;
             spec.mirror_pass = p;
