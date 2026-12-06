@@ -170,14 +170,64 @@ async fn check_ports(conn: NasConn) -> Result<ssh::PortReport, String> {
     .map_err(|e| format!("任务异常：{e}"))?
 }
 
+/// 备份 / 恢复 / 迁移是 Plus 权益：本地 license 校验（服务端另有授权记录）
+fn require_plus() -> Result<license_client::LicenseInfo, String> {
+    let info = license_client::load(&license_path(), &public_key())
+        .ok_or("备份 / 恢复 / 迁移是 Plus 权益，请先在「设置 → 授权」激活 Plus")?;
+    if info.tier != "plus" {
+        return Err("备份 / 恢复 / 迁移是 Plus 权益，请升级 Plus 后使用".into());
+    }
+    if info.update_until < chrono::Utc::now().timestamp() {
+        return Err("Plus 已过期，续费后可继续使用备份与迁移".into());
+    }
+    Ok(info)
+}
+
+/// 取镜像加速临时凭证（服务端 1 小时有效）
+fn mirror_credentials(base: &str, token: &str) -> Result<(String, String), String> {
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(10))
+        .build();
+    let resp = agent
+        .get(&format!("{}/api/mirror/token", base.trim_end_matches('/')))
+        .set("Authorization", &format!("Bearer {token}"))
+        .call()
+        .map_err(|e| e.to_string())?;
+    let text = resp.into_string().map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let user = v.get("user").and_then(|x| x.as_str()).unwrap_or("");
+    let pass = v.get("pass").and_then(|x| x.as_str()).unwrap_or("");
+    if user.is_empty() || pass.is_empty() {
+        return Err("镜像凭证为空".into());
+    }
+    Ok((user.to_string(), pass.to_string()))
+}
+
 /// 部署：写 compose → **流式**拉镜像（进度推给前端）→ 起容器 → 等健康检查
 #[tauri::command]
 async fn deploy_app(
     app: tauri::AppHandle,
     conn: NasConn,
-    spec: spec::DeploySpec,
+    mut spec: spec::DeploySpec,
     task_id: String,
 ) -> Result<ExecResult, String> {
+    // 镜像加速只有 Plus 可用：没有有效 Plus 就回退官方源；有则注入 8443 的临时凭证
+    if spec.mirror {
+        let plus = license_client::load(&license_path(), &public_key())
+            .map(|i| i.tier == "plus" && i.update_until >= chrono::Utc::now().timestamp())
+            .unwrap_or(false);
+        if !plus {
+            spec.mirror = false;
+        } else if let Ok((u, p)) = mirror_credentials(
+            &fixed_base_url(),
+            &license_client::load(&license_path(), &public_key()).map(|i| i.token).unwrap_or_default(),
+        ) {
+            spec.mirror_user = u;
+            spec.mirror_pass = p;
+        } else {
+            spec.mirror = false;
+        }
+    }
     let dir = work_dir();
     tauri::async_runtime::spawn_blocking(move || {
         use tauri::Emitter;
@@ -640,6 +690,7 @@ async fn backup_create(
     conn: NasConn,
     spec: backup::BackupSpec,
 ) -> Result<backup::BackupEntry, String> {
+    require_plus()?;
     let dir = work_dir();
     tauri::async_runtime::spawn_blocking(move || {
         let client = SshClient::new(conn, &dir)?;
@@ -688,6 +739,7 @@ async fn backup_restore(
     spec: backup::BackupSpec,
     file: String,
 ) -> Result<ExecResult, String> {
+    require_plus()?;
     let dir = work_dir();
     tauri::async_runtime::spawn_blocking(move || {
         let client = SshClient::new(conn, &dir)?;
@@ -740,6 +792,7 @@ async fn backup_migrate(
     remote_file: String,
     spec: backup::BackupSpec,
 ) -> Result<String, String> {
+    require_plus()?;
     let dir = work_dir();
     tauri::async_runtime::spawn_blocking(move || {
         let client = SshClient::new(conn, &dir)?;

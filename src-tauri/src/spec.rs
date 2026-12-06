@@ -120,6 +120,11 @@ pub struct DeploySpec {
     /// 是否走 NasPanel 镜像加速（Plus 功能）
     #[serde(default)]
     pub mirror: bool,
+    /// 镜像加速的临时凭证（由 Rust 侧取回后注入，前端不传）
+    #[serde(default)]
+    pub mirror_user: String,
+    #[serde(default)]
+    pub mirror_pass: String,
 }
 
 fn default_instance() -> String {

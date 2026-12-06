@@ -801,8 +801,9 @@ export const usePanelStore = defineStore('panel', {
       })
     },
 
-    /** 真实备份：把每个已装应用的数据目录打成 tar.gz */
+    /** 真实备份：把每个已装应用的数据目录打成 tar.gz（Plus 权益） */
     async realBackup(kind: BackupRecord['kind']): Promise<void> {
+      if (!this.isPlus) throw new Error('备份 / 恢复 / 迁移是 Plus 权益，请先在「设置 → 授权」升级 Plus')
       const targets = this.instances.filter((i) => i.state === 'running')
       if (!targets.length) throw new Error('没有正在运行的应用可备份')
       const ts = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')
@@ -824,8 +825,9 @@ export const usePanelStore = defineStore('panel', {
       void kind
     },
 
-    /** 真实恢复 */
+    /** 真实恢复（Plus 权益） */
     async restoreReal(rec: BackupRecord): Promise<void> {
+      if (!this.isPlus) throw new Error('备份 / 恢复 / 迁移是 Plus 权益，请先在「设置 → 授权」升级 Plus')
       if (!rec.file) return
       const appKey = rec.appKey ?? ''
       if (!appKey) throw new Error('这个备份认不出归属应用，无法自动恢复')
@@ -845,8 +847,12 @@ export const usePanelStore = defineStore('panel', {
       await this.refreshContainers()
     },
 
-    /** 换 NAS 迁移：在本机打包 → 传到目标 NAS → 还原并启动 */
+    /** 换 NAS 迁移：在本机打包 → 传到目标 NAS → 还原并启动（Plus 权益） */
     migrateTo(target: { ip: string; sshPort: number; user: string; dataRoot: string }) {
+      if (!this.isPlus) {
+        ElMessage.warning('备份 / 恢复 / 迁移是 Plus 权益')
+        return
+      }
       this.runTask(`迁移到 ${target.ip}`, `目标目录 ${target.dataRoot}`, [
         '连接目标 NAS（SSH）…',
         '检查目标 Docker 与 compose 版本…',

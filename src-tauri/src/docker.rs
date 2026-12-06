@@ -211,6 +211,15 @@ pub fn mirror_ref(img: &str) -> Option<String> {
 
 pub fn pull_command(spec: &DeploySpec) -> Result<String, String> {
     let mut s = String::new();
+    // Plus 镜像加速：仓库 8443 需要鉴权，先 docker login（凭证由服务端下发，1 小时有效）
+    if spec.mirror && !spec.mirror_user.is_empty() && !spec.mirror_pass.is_empty() {
+        s.push_str(&format!(
+            "printf '%s' '{}' | docker login {} -u '{}' --password-stdin >/dev/null 2>&1 || true\n",
+            shq(&spec.mirror_pass).trim_matches('\''),
+            HUB_MIRROR,
+            shq(&spec.mirror_user).trim_matches('\'')
+        ));
+    }
     for img in spec.images() {
         if img.is_empty() || img.contains('\n') || img.contains('\'') {
             return Err(format!("镜像名不合法：{img}"));
@@ -455,6 +464,8 @@ mod tests {
             compose_template: String::new(),
             substitutions: Default::default(),
             mirror: true,
+            mirror_user: String::new(),
+            mirror_pass: String::new(),
         }
     }
 

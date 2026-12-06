@@ -23,16 +23,17 @@ const devices = computed(() => {
 })
 
 const planName = computed(() => (store.isPlus ? 'Plus 年费版' : '基础版 · 买断'))
-const deviceLimit = computed(() => (store.isPlus ? 3 : 1))
+// 一个授权码只绑 1 台 NAS（不做多设备）
+const deviceLimit = computed(() => 1)
 
 /** 权益清单，与方案一致：不含人工工单、不含巡检报告 */
 const benefits = [
-  { title: '影视一条龙套件', desc: 'MoviePilot / qBittorrent / Emby，含中文预设与硬解分支', plus: true },
-  { title: '其他套件包', desc: '家庭数据、监控告警、自动化，按同一套机制交付', plus: true },
-  { title: '进阶模板库 + 提前 3 个月', desc: '折腾向应用先给 Plus，3 个月后进基础库', plus: true },
-  { title: '一键备份 / 换 NAS 迁移', desc: '配置与数据卷快照、打包恢复、换机向导', plus: true },
-  { title: '授权台数 3 台', desc: '基础版 1 台，Plus 可绑 3 台 NAS', plus: true },
-  { title: '软件与基础模板库', desc: '永久使用，含全部教程与内网穿透', plus: false, base: true },
+  { title: 'Plus 模板库（46 个）', desc: 'AI、监控、数据库等进阶模板，永久专属，不进入基础版', plus: true },
+  { title: '套件编排', desc: '影音一条龙、家庭数据、数据守护', plus: true },
+  { title: '备份 / 恢复 / 迁移', desc: '配置与数据卷快照、打包恢复、换 NAS 迁移', plus: true },
+  { title: '镜像加速', desc: 'Docker Hub 镜像走 NasPanel 缓存，8443 需 Plus 授权', plus: true },
+  { title: '模板更新 12 个月', desc: '一年内新增模板同步；到期后按基础版继续使用', plus: true },
+  { title: '软件与基础模板库', desc: '2641 个基础模板、教程、内网穿透，1 台 NAS，永久使用', plus: false, base: true },
 ]
 
 const records = [

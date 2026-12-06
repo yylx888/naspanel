@@ -350,6 +350,8 @@ mod tests {
             compose_template: String::new(),
             substitutions: Default::default(),
             mirror: true,
+            mirror_user: String::new(),
+            mirror_pass: String::new(),
         }
     }
 

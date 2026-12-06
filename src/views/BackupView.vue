@@ -5,9 +5,14 @@ import PageHeader from '@/components/PageHeader.vue'
 import StatCard from '@/components/StatCard.vue'
 import { usePanelStore } from '@/stores/panel'
 import { isDesktop } from '@/services/bridge'
+import { useRouter } from 'vue-router'
 import type { BackupRecord } from '@/types'
 
 const store = usePanelStore()
+const router = useRouter()
+
+/** 备份 / 恢复 / 迁移是 Plus 权益 */
+const canUse = computed(() => store.isPlus)
 
 onMounted(async () => {
   if (!isDesktop()) return
@@ -117,6 +122,14 @@ function startMigrate() {
       </template>
     </PageHeader>
 
+    <div v-if="!canUse" class="np-card plus-gate">
+      <div>
+        <b>备份 / 恢复 / 迁移是 Plus 权益</b>
+        <p>基础版可以先浏览与安装基础模板；升级 Plus 后可一键备份、换 NAS 迁移，并解锁全部 Plus 模板与镜像加速。</p>
+      </div>
+      <el-button type="primary" @click="router.push('/subscription')">了解 Plus</el-button>
+    </div>
+
     <div class="stats">
       <StatCard
         v-for="s in stats"
@@ -158,7 +171,7 @@ function startMigrate() {
           备份不会停止容器，运行中的应用可能有极少量的数据不一致；做全量备份建议在没人用时进行。
         </div>
 
-        <el-button type="primary" style="width: 100%; margin-top: 14px" @click="startBackup">
+        <el-button type="primary" style="width: 100%; margin-top: 14px" :disabled="!canUse" @click="startBackup">
           <el-icon style="margin-right: 5px"><Download /></el-icon>开始备份
         </el-button>
       </section>
@@ -197,7 +210,7 @@ function startMigrate() {
           迁移只是把配置和数据复制过去，<b>不会删除旧 NAS 上的任何东西</b>；装完确认没问题再手动清理旧机。
         </div>
 
-        <el-button type="primary" plain style="width: 100%; margin-top: 14px" @click="startMigrate">
+        <el-button type="primary" plain style="width: 100%; margin-top: 14px" :disabled="!canUse" @click="startMigrate">
           <el-icon style="margin-right: 5px"><Switch /></el-icon>开始迁移
         </el-button>
       </section>
@@ -230,7 +243,7 @@ function startMigrate() {
         <el-table-column prop="size" label="大小" width="100" />
         <el-table-column label="操作" width="150" align="right">
           <template #default="{ row }">
-            <el-button text size="small" type="primary" @click="restoring = row">恢复</el-button>
+            <el-button text size="small" type="primary" :disabled="!canUse" @click="restoring = row">恢复</el-button>
             <el-button text size="small" type="danger" @click="store.deleteBackup(row.id)">删除</el-button>
           </template>
         </el-table-column>
@@ -455,6 +468,19 @@ function startMigrate() {
 .empty {
   padding: 30px;
   text-align: center;
+  font-size: var(--np-fs-sm);
+  color: var(--np-text-3);
+}
+.plus-gate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  margin-bottom: 14px;
+}
+.plus-gate p {
+  margin: 4px 0 0;
   font-size: var(--np-fs-sm);
   color: var(--np-text-3);
 }
