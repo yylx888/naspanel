@@ -160,6 +160,14 @@ powershell -File scripts/release.ps1 -Version 1.1.0
 - **模板库显示「未激活」**：未激活时只能浏览目录，激活授权后才会同步并允许安装
 - **只支持 Windows**：远程 Web 门户在规划中，暂无可用的移动端/网页版
 
+## 支持与购买
+
+授权码通过爱发电发放（基础版买断 / Plus 年费），支付后按商品说明领取，在客户端「设置 → 授权」填入即可激活；也可以先试用再决定。
+
+- 爱发电主页：<https://afdian.com/a/aiforever>
+- 基础版（买断）：<https://afdian.com/item/3e65ee6af15a11f1a155525400c8052f>
+- Plus（年费）：<https://afdian.com/item/d32ed940f15911f1bff552540083324c>
+
 ## 许可证
 
 客户端以 **AGPL-3.0** 开源，详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。服务端、运营总台与模板仓库为闭源组件，不在本仓库内。名称与标识见 [SECURITY.md](SECURITY.md) 中的说明。
