@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ElMessage } from 'element-plus'
-import { APPS, BACKUPS, CHANNELS, INSTANCES } from '@/data/mock'
+import { APPS, BACKUPS, INSTANCES } from '@/data/mock'
 import { BRANDS, brandOf, type BrandId } from '@/data/brands'
 import { applyTheme, loadTheme, type Theme } from '@/services/theme'
 import { catalogToDef, repoAppToDef, snapshotToDef, type CatalogSnapshotApp } from '@/services/catalog'
@@ -104,7 +104,12 @@ export const usePanelStore = defineStore('panel', {
     },
     apps: APPS as AppDef[],
     instances: INSTANCES as Instance[],
-    channels: CHANNELS as TunnelChannel[],
+    /** 通道默认空：之前写死的 3 条与实际不符 */
+    channels: [] as TunnelChannel[],
+    /** frps 是否在线（检测结果持久化，切页不重置） */
+    tunnelOnline: false,
+    /** 同步中（放在 store 里，切页不中断也不丢状态） */
+    syncing: false,
     backups: BACKUPS as BackupRecord[],
     /** 穿通配置（frps 在用户自己的服务器上） */
     tunnel: {
@@ -605,6 +610,10 @@ export const usePanelStore = defineStore('panel', {
     /** 读本地的套件定义（随仓库同步） */
     async loadBundles(): Promise<void> {
       if (!isDesktop()) return
+      if (!this.isPlus) {
+        this.bundles = []
+        return
+      }
       try {
         this.bundles = await repoBundles()
       } catch {
@@ -742,6 +751,16 @@ export const usePanelStore = defineStore('panel', {
 
     /** 同步云仓库（验签 + 增量） */
     async syncRepo(baseUrl?: string): Promise<RepoSyncReport> {
+      if (this.syncing) throw new Error('正在同步，请稍候')
+      this.syncing = true
+      try {
+        return await this.doSyncRepo(baseUrl)
+      } finally {
+        this.syncing = false
+      }
+    },
+
+    async doSyncRepo(baseUrl?: string): Promise<RepoSyncReport> {
       const report = await repoSync(baseUrl)
       this.repo = {
         version: report.repoVersion,

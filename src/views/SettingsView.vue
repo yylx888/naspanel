@@ -240,7 +240,7 @@ function exportDiag() {
         </div>
         <p class="lic-buy">
           还没有授权码？<el-link type="primary" :underline="false" @click="openPurchase">查看购买方式</el-link>
-          <span class="inline-hint">（在线购买暂未开放，可先用 7 天试用）</span>
+          <span class="inline-hint">（官网 / 爱发电在线购买，7 天试用无需授权码）</span>
         </p>
         <div class="block__foot">
           <el-button :loading="syncing" @click="syncTemplates">同步模板</el-button>

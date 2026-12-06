@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -18,7 +18,7 @@ const form = reactive({
   subdomain: '',
 })
 
-const frpsOnline = ref(true)
+const frpsOnline = computed(() => store.tunnelOnline)
 const serverIp = computed(() => store.tunnel.serverAddr || '未填写')
 const frpsPort = computed(() => store.tunnel.serverPort)
 
@@ -60,10 +60,15 @@ async function deployTunnel() {
   }
 }
 
+onMounted(() => {
+  // 连上 NAS 就实测一次，避免用上次/默认状态冒充“已连接”
+  if (store.nas.ip && store.connected) void refreshTunnel()
+})
+
 async function refreshTunnel() {
   try {
     tunnelState.value = await tunnelStatus(store.nas)
-    frpsOnline.value = tunnelState.value.includes('running')
+    store.tunnelOnline = tunnelState.value.includes('running')
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : String(e))
   }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import StoreCard from '@/components/StoreCard.vue'
 import InstallDialog from '@/components/InstallDialog.vue'
@@ -43,12 +43,17 @@ const list = computed(() => {
 
 const visible = computed(() => list.value.slice(0, shown.value))
 
+/** 筛选栏：切换条件后把视图拉回列表顶部，避免页面“跳一下” */
+const filterBar = ref<HTMLElement | null>(null)
+
 watch(onlyVerified, (v) => localStorage.setItem('np-only-verified', v ? '1' : '0'))
 
 watch(
   [category, () => store.keyword, sort, onlyVerified],
-  () => {
+  async () => {
     shown.value = PAGE_SIZE
+    await nextTick()
+    filterBar.value?.scrollIntoView({ block: 'start', behavior: 'auto' })
   },
 )
 
@@ -93,9 +98,8 @@ async function open(app: AppDef) {
   }
 }
 
-const syncing = ref(false)
 async function syncTemplates() {
-  syncing.value = true
+  if (store.syncing) return
   try {
     const r = await store.syncRepo()
     ElMessage.success(
@@ -103,8 +107,6 @@ async function syncTemplates() {
     )
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : String(e))
-  } finally {
-    syncing.value = false
   }
 }
 </script>
@@ -125,7 +127,7 @@ async function syncTemplates() {
     </div>
 
     <!-- 筛选栏 -->
-    <div class="filter">
+    <div ref="filterBar" class="filter">
       <div class="chips">
         <button
           v-for="c in CATEGORIES"
@@ -148,7 +150,7 @@ async function syncTemplates() {
         <span v-else class="filter__count">
           {{ list.length }} / {{ store.catalog.length }} 个
         </span>
-        <el-button size="small" :loading="syncing" @click="syncTemplates">同步模板</el-button>
+        <el-button size="small" :loading="store.syncing" @click="syncTemplates">同步模板</el-button>
         <el-select v-model="sort" size="small" style="width: 108px">
           <el-option label="热度排行" value="score" />
           <el-option label="默认排序" value="default" />

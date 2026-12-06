@@ -826,6 +826,36 @@ mod tests {
         assert_eq!(app.health.as_ref().unwrap().start_period, 120);
     }
 
+    /// 联网自测（默认跳过）：NASPANEL_BENCH_TOKEN 设置后跑
+    /// cargo test --lib live_sync_and_fetch_one_app -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn live_sync_and_fetch_one_app() {
+        let token = std::env::var("NASPANEL_BENCH_TOKEN").expect("需要 NASPANEL_BENCH_TOKEN");
+        let base = std::env::var("NASPANEL_BENCH_BASE")
+            .unwrap_or_else(|_| "https://naspanel.online".to_string());
+        let dir = std::env::var("NASPANEL_BENCH_DIR")
+            .map(std::path::PathBuf::from)
+            .expect("需要 NASPANEL_BENCH_DIR");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let (ver, apps) = fetch_catalog(&base, DEFAULT_PUBLIC_KEY).unwrap();
+        assert!(apps.len() > 2000, "目录条目太少：{}", apps.len());
+        assert!(!apps[0].name.is_empty(), "目录缺少名称");
+        println!("catalog {} 条，repo {}，首条 {}", apps.len(), ver, apps[0].name);
+
+        let rep = sync(&base, &token, DEFAULT_PUBLIC_KEY, "plus", &dir).unwrap();
+        assert!(rep.total > 2000);
+        let bundles = list_bundles(&dir);
+        println!("同步完成 {} 条，套件 {} 个", rep.total, bundles.len());
+        assert_eq!(bundles.len(), 3, "套件应同步 3 个");
+
+        let app = fetch_app(&base, &token, DEFAULT_PUBLIC_KEY, "plus", &dir, "jellyfin").unwrap();
+        assert_eq!(app.key, "jellyfin");
+        assert!(!app.ports.is_empty(), "meta 没解析出端口");
+        println!("按需下载 {} 成功：{} 个端口", app.name, app.ports.len());
+    }
+
     #[test]
     fn meta_defaults_when_fields_missing() {
         let item = Item {

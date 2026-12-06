@@ -482,7 +482,7 @@ const usedPercent = (v: { freeGb: number; totalGb: number }) =>
 
           <p class="buy">
             还没有授权码？<el-link type="primary" :underline="false" @click="openPurchase">查看购买方式</el-link>
-            <span class="buy__hint">（在线购买暂未开放，可先试用 7 天）</span>
+            <span class="buy__hint">（在线购买，也可先试用 7 天）</span>
           </p>
         </template>
 
