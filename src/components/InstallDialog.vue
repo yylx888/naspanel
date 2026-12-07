@@ -130,7 +130,8 @@ const dockerOk = computed(
   () => !!host.value && host.value.dockerVersion !== '未安装' && host.value.compose !== 'none',
 )
 const portOk = computed(() => !!form.hostPort && !remoteTaken.value.includes(form.hostPort))
-const allOk = computed(() => diskOk.value && memOk.value && archOk.value && dockerOk.value && portOk.value)
+// 内存不足只提示、不拦截：模板不限制用户机器，但自检要说清楚风险
+const allOk = computed(() => diskOk.value && archOk.value && dockerOk.value && portOk.value)
 const requiredMissing = computed(() =>
   (props.app?.env ?? []).filter((e) =>
     e.required ? !(e.file ? form.files[e.key] : String(form.env[e.key] ?? '').trim()) : false,
@@ -356,8 +357,9 @@ function install() {
                 <span v-if="!host" class="d__check-hint">（未探测）</span>
               </div>
               <div class="d__check-row">
-                <el-icon :size="14" :color="memOk ? 'var(--np-success)' : 'var(--np-danger)'"><CircleCheck /></el-icon>
+                <el-icon :size="14" :color="memOk ? 'var(--np-success)' : 'var(--np-warning)'"><CircleCheck /></el-icon>
                 内存：需 {{ app.requirements.memMb }}MB，可用 {{ host ? host.memGb * 1024 + 'MB' : '—' }}
+                <span v-if="host && !memOk" class="d__check-hint">（可继续安装，但可能启动失败或运行很慢）</span>
               </div>
               <div class="d__check-row">
                 <el-icon :size="14" :color="archOk ? 'var(--np-success)' : 'var(--np-danger)'"><CircleCheck /></el-icon>
