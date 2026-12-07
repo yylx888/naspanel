@@ -611,6 +611,35 @@ fn repo_bundles() -> Vec<repo_client::BundleDef> {
     repo_client::list_bundles(&repo_cache_dir())
 }
 
+fn settings_path() -> PathBuf {
+    LICENSE_DIR
+        .get()
+        .cloned()
+        .unwrap_or_else(work_dir)
+        .join("settings.json")
+}
+
+/// 读取本机设置（NAS 连接、向导状态）：放在用户配置目录，升级不丢
+#[tauri::command]
+fn load_settings() -> Result<Option<serde_json::Value>, String> {
+    let p = settings_path();
+    match std::fs::read_to_string(&p) {
+        Ok(t) => Ok(serde_json::from_str(&t).ok()),
+        Err(_) => Ok(None),
+    }
+}
+
+/// 保存本机设置（含 SSH 密码，仅落本机）
+#[tauri::command]
+fn save_settings(value: serde_json::Value) -> Result<(), String> {
+    let p = settings_path();
+    if let Some(dir) = p.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let text = serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?;
+    std::fs::write(&p, text).map_err(|e| format!("写设置失败：{e}"))
+}
+
 /// 公开目录（未激活也可看）：只含展示元数据
 #[tauri::command]
 fn catalog() -> Result<serde_json::Value, String> {
@@ -1052,6 +1081,8 @@ pub fn run() {
             repo_apps,
             catalog,
             fetch_app,
+            load_settings,
+            save_settings,
             tunnel_apply,
             tunnel_status,
             tunnel_remove,

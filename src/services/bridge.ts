@@ -370,6 +370,17 @@ export interface BackupEntry {
   sha256: string
 }
 
+/** 本机设置（NAS 连接、向导状态）：存在用户配置目录 */
+export async function loadLocalSettings(): Promise<Record<string, unknown> | null> {
+  if (!isDesktop()) return null
+  return invoke('load_settings')
+}
+
+export async function saveLocalSettings(value: Record<string, unknown>): Promise<void> {
+  if (!isDesktop()) return
+  await invoke('save_settings', { value })
+}
+
 export interface CatalogApp {
   key: string
   kind: string

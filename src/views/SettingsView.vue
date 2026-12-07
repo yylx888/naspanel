@@ -11,6 +11,7 @@ import {
   type SkillVersion,
 } from '@/services/bridge'
 import { resetOnboarding } from '@/services/onboarding'
+import { saveLocalSettings } from '@/services/bridge'
 import { PURCHASE_URL } from '@/data/links'
 
 const store = usePanelStore()
@@ -99,6 +100,7 @@ async function syncTemplates() {
 
 function rerunWizard() {
   resetOnboarding()
+  void saveLocalSettings({ onboarded: false })
   window.location.hash = '#/setup'
 }
 
