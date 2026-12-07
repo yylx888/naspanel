@@ -164,7 +164,8 @@ export function buildSpec(
   }
   const resolve = (v: string) => v.replace(/\$([A-Z_][A-Z0-9_]*)/g, (_, k: string) => env[k] ?? '')
   const volume = (sub: string, target: string, mode: 'rw' | 'ro' = 'rw'): PackageVolume => ({
-    source: `${root}/${sub}`,
+    // 以 / 开头的是宿主绝对路径（如 docker.sock），不拼数据根目录
+    source: sub.startsWith('/') ? sub : `${root}/${sub}`,
     target,
     mode,
   })
